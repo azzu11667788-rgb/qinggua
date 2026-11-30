@@ -3,6 +3,8 @@ package com.qinggua.app.util
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.os.Build
+import android.provider.MediaStore
 import com.qinggua.app.data.MediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,9 +32,24 @@ object ThumbnailCache {
 
     /** 在独立后台协程中调用，提前生成所有视频首帧 */
     fun preload(context: Context, videos: List<MediaItem>) {
+        val cr = context.contentResolver
         videos.forEach { item ->
             if (get(item) != null) return@forEach
+            // 优先用系统媒体库缩略图：最稳定，且不会被视频解码器卡住
             val bitmap = try {
+                val raw = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    cr.loadThumbnail(item.uri, android.util.Size(480, 480), null)
+                } else {
+                    @Suppress("DEPRECATION")
+                    MediaStore.Video.Thumbnails.getThumbnail(
+                        cr, item.id, MediaStore.Video.Thumbnails.MINI_KIND, null
+                    )
+                }
+                raw?.let { scale(it) }
+            } catch (e: Exception) {
+                null
+            } ?: try {
+                // 系统缩略图拿不到时再退回解码首帧
                 val retriever = MediaMetadataRetriever()
                 val raw = try {
                     retriever.setDataSource(context, item.uri)

@@ -83,5 +83,6 @@ data class Settings(
     val gestureSensitivity: Float = 0.20f,   // 触发滑动的屏幕宽度比例：高=0.20、中=0.28、低=0.35
     val undoLimit: Int = 20,
     val trashConfirm: Boolean = true,
-    val videoAutoPlay: Boolean = true
+    val videoAutoPlay: Boolean = true,
+    val themeMode: Int = 0   // 0=跟随系统 1=浅色 2=夜间
 )

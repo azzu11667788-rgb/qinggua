@@ -141,7 +141,8 @@ class StateStore(context: Context) {
             gestureSensitivity = o.optDouble("sens", 0.20).toFloat().coerceIn(0.15f, 0.7f),
             undoLimit = o.optInt("undoLimit", 20).coerceIn(1, 100),
             trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true,
-            videoAutoPlay = if (o.has("autoplay")) o.getBoolean("autoplay") else true
+            videoAutoPlay = if (o.has("autoplay")) o.getBoolean("autoplay") else true,
+            themeMode = o.optInt("theme", 0).coerceIn(0, 2)
         )
     } catch (e: Exception) { Settings() }
 
@@ -152,6 +153,7 @@ class StateStore(context: Context) {
         o.put("undoLimit", s.undoLimit)
         o.put("confirm", s.trashConfirm)
         o.put("autoplay", s.videoAutoPlay)
+        o.put("theme", s.themeMode)
         prefs.edit().putString(K_SETTINGS, o.toString()).apply()
     }
 }

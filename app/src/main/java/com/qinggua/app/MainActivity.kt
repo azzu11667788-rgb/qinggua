@@ -13,6 +13,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,8 +70,15 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            QingGuaTheme {
-                AppEntry()
+            val vm: AppViewModel = viewModel()
+            val settings by vm.settings.collectAsState()
+            val dark = when (settings.themeMode) {
+                1 -> false
+                2 -> true
+                else -> isSystemInDarkTheme()
+            }
+            QingGuaTheme(darkTheme = dark) {
+                AppEntry(vm)
             }
         }
     }
@@ -88,9 +96,8 @@ class MainActivity : FragmentActivity() {
         }
 
     @Composable
-    private fun AppEntry() {
+    private fun AppEntry(vm: AppViewModel) {
         val context = LocalContext.current
-        val vm: AppViewModel = viewModel()
         var granted by remember { mutableStateOf(allGranted(context)) }
         var unlocked by remember { mutableStateOf(false) }
         val settings by vm.settings.collectAsState()

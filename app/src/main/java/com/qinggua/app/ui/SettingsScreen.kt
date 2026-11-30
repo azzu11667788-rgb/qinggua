@@ -58,6 +58,16 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
             SettingsCard {
+                ChoiceRow(
+                    "显示模式",
+                    currentLabel = when (s.themeMode) {
+                        1 -> "浅色"; 2 -> "夜间"; else -> "跟随系统"
+                    },
+                    listOf("跟随系统" to 0, "浅色" to 1, "夜间" to 2)
+                ) { _, value ->
+                    vm.updateSettings { it.copy(themeMode = value as Int) }
+                }
+                Divider()
                 ToggleRow(
                     "隐私锁",
                     "打开时用手机锁屏的指纹或面容解锁",
