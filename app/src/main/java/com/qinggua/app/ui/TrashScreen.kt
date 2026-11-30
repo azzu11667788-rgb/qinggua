@@ -37,6 +37,8 @@ import com.qinggua.app.data.MediaRepository
 fun TrashScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val items = vm.itemsIn(Bucket.TRASH)
+    val all by vm.all.collectAsState()
+    all.size
     val settings by vm.settings.collectAsState()
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by remember { mutableStateOf(false) }
