@@ -20,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,6 +46,7 @@ import com.qinggua.app.util.Format
 fun MediaViewer(
     items: List<MediaItem>,
     initialIndex: Int = 0,
+    videoAutoPlay: Boolean = true,
     onClose: () -> Unit
 ) {
     if (items.isEmpty()) {
@@ -66,7 +68,7 @@ fun MediaViewer(
             key(item.id) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (item.isVideo) {
-                        VideoPlayer(item)
+                        VideoPlayer(item, autoPlay = videoAutoPlay)
                     } else {
                         AsyncImage(
                             model = item.uri,
@@ -117,18 +119,20 @@ fun MediaViewer(
 
 /** 应用内视频播放：点卡片上的播放按钮也进这里 */
 @Composable
-fun VideoPlayer(item: MediaItem) {
+fun VideoPlayer(item: MediaItem, autoPlay: Boolean = true) {
     val context = LocalContext.current
     val exoPlayer = rememberExoPlayer(context)
+    // 注意：autoPlay 不能放进 DisposableEffect 的 key，否则切换设置会释放同一个 player 再复用，导致崩溃
     DisposableEffect(exoPlayer, item.id) {
         exoPlayer.setMediaItem(androidx.media3.common.MediaItem.fromUri(item.uri))
-        exoPlayer.playWhenReady = true
+        exoPlayer.playWhenReady = autoPlay
         exoPlayer.prepare()
         onDispose {
             exoPlayer.stop()
             exoPlayer.release()
         }
     }
+    LaunchedEffect(autoPlay) { exoPlayer.playWhenReady = autoPlay }
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
