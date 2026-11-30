@@ -126,7 +126,12 @@ fun TrashScreen(vm: AppViewModel) {
     }
 
     viewingIndex?.let { idx ->
-        MediaViewer(items = items, initialIndex = idx, onClose = { viewingIndex = null })
+        MediaViewer(
+            items = items,
+            initialIndex = idx,
+            videoAutoPlay = settings.videoAutoPlay,
+            onClose = { viewingIndex = null }
+        )
     }
 
     if (confirmDelete) {
