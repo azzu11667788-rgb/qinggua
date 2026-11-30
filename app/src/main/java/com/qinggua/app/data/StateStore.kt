@@ -138,7 +138,7 @@ class StateStore(context: Context) {
         val o = JSONObject(prefs.getString(K_SETTINGS, "{}") ?: "{}")
         Settings(
             unlockEnabled = o.optBoolean("unlock", false),
-            gestureSensitivity = o.optDouble("sens", 0.35).toFloat().coerceIn(0.15f, 0.7f),
+            gestureSensitivity = o.optDouble("sens", 0.20).toFloat().coerceIn(0.15f, 0.7f),
             undoLimit = o.optInt("undoLimit", 20).coerceIn(1, 100),
             trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true
         )
