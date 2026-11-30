@@ -35,6 +35,8 @@ import com.qinggua.app.data.SwipeAction
 @Composable
 fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
     val items = vm.itemsIn(Bucket.PENDING)
+    val all by vm.all.collectAsState()
+    all.size
     var reviewing by remember { mutableStateOf<MediaItem?>(null) }
 
     if (reviewing != null) {
