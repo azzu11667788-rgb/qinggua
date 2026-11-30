@@ -45,17 +45,18 @@ fun MediaGrid(
     selected: Set<Long>,
     onToggle: (Long) -> Unit,
     onTap: (MediaItem) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    fill: Boolean = true
 ) {
     if (items.isEmpty()) {
-        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(if (fill) modifier.fillMaxSize() else modifier, contentAlignment = Alignment.Center) {
             Text("这里还没有内容", color = C.Ink3, fontSize = 14.sp)
         }
         return
     }
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
-        modifier = modifier.fillMaxSize(),
+        modifier = if (fill) modifier.fillMaxSize() else modifier,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
