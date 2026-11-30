@@ -23,7 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.FilterList
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.Icon
@@ -74,7 +74,9 @@ fun SwipeScreen(
     val queue = vm.queueFor(lane)
     val cursor = vm.cursor(lane)
     val settings by vm.settings.collectAsState()
-    // 订阅桶变化：itemsIn 读的是 StateFlow 本身不触发重组，这里读取 buckets 让本页随分类实时刷新
+    // 订阅媒体与桶变化：queueFor/itemsIn 直接读 StateFlow 不会主动触发重组
+    val all by vm.all.collectAsState()
+    all.size
     val buckets by vm.buckets.collectAsState()
     buckets.size
 
@@ -124,17 +126,17 @@ fun SwipeScreen(
             LaneTab("视频", Lane.VIDEO, lane, onLaneChange)
             LaneTab("合并", Lane.ALL, lane, onLaneChange)
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = { vm.undoLast() }, enabled = vm.canUndo()) {
+                Icon(Icons.Rounded.Undo, "撤销", tint = if (vm.canUndo()) C.Info else C.Ink3)
+            }
+            IconButton(onClick = onOpenFilter) {
+                Icon(Icons.Rounded.Menu, "筛选", tint = C.Ink2)
+            }
             IconButton(onClick = {
                 vm.reload()
                 vm.notify("已刷新相册")
             }) {
                 Icon(Icons.Rounded.Refresh, "刷新", tint = C.Ink2)
-            }
-            IconButton(onClick = onOpenFilter) {
-                Icon(Icons.Rounded.FilterList, "筛选", tint = C.Ink2)
-            }
-            IconButton(onClick = { vm.undoLast() }, enabled = vm.canUndo()) {
-                Icon(Icons.Rounded.Undo, "撤销", tint = if (vm.canUndo()) C.Info else C.Ink3)
             }
         }
 
