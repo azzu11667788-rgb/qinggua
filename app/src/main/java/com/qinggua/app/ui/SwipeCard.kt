@@ -3,6 +3,7 @@ package com.qinggua.app.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +45,7 @@ import coil.compose.AsyncImage
 import com.qinggua.app.data.MediaItem
 import com.qinggua.app.data.SwipeAction
 import com.qinggua.app.util.Format
+import com.qinggua.app.util.ThumbnailCache
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
@@ -60,7 +62,8 @@ fun SwipeCard(
     enabledActions: Set<SwipeAction> = setOf(SwipeAction.KEEP, SwipeAction.TRASH, SwipeAction.PENDING),
     onSwiped: (SwipeAction) -> Unit,
     onDragOffset: (Float) -> Unit = {},
-    onTap: () -> Unit = {}
+    onTap: () -> Unit = {},
+    onPlay: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     // Float 专用状态，避免装箱；仅绘制阶段读取
@@ -116,12 +119,12 @@ fun SwipeCard(
                 )
             }
             .clip(RoundedCornerShape(20.dp))
-            .background(C.Surface)
+            .background(Color(0xFF141414))
     ) {
         AsyncImage(
-            model = item.uri,
+            model = if (item.isVideo) (ThumbnailCache.get(item.id) ?: item.uri) else item.uri,
             contentDescription = item.displayName,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -131,7 +134,8 @@ fun SwipeCard(
                     .align(Alignment.Center)
                     .size(56.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(Color(0x99000000)),
+                    .background(Color(0x99000000))
+                    .clickable { onPlay() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(32.dp))
