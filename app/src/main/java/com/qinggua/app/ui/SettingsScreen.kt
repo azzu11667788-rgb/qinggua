@@ -72,6 +72,12 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     vm.updateSettings { it.copy(gestureSensitivity = value as Float) }
                 }
                 Divider()
+                ToggleRow(
+                    "视频自动播放",
+                    "切到视频卡片时自动在原地播放，可关闭后手动点播放",
+                    s.videoAutoPlay
+                ) { vm.updateSettings { it.copy(videoAutoPlay = it.videoAutoPlay.not()) } }
+                Divider()
                 ChoiceRow(
                     "撤销步数",
                     currentLabel = s.undoLimit.toString(),
