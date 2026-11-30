@@ -3,6 +3,8 @@ package com.qinggua.app.data
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.qinggua.app.util.ThumbnailCache
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,6 +45,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val list = MediaRepository.loadAll(getApplication(), includeImages, includeVideos)
             _all.value = list
+            // 视频首帧放到独立后台协程生成：个别视频解码卡住也不会让相册空白
+            viewModelScope.launch(Dispatchers.IO) {
+                ThumbnailCache.preload(getApplication(), list.filter { it.isVideo })
+            }
             // 清理已被系统删除、但状态里还留着的记录
             val alive = list.map { it.id }.toHashSet()
             val cleaned = _buckets.value.filterKeys { it in alive }.toMutableMap()
