@@ -52,15 +52,11 @@ import androidx.compose.ui.unit.sp
 import com.qinggua.app.data.AppViewModel
 import com.qinggua.app.data.Bucket
 import com.qinggua.app.data.Lane
-import com.qinggua.app.data.MediaItem
 import com.qinggua.app.data.SwipeAction
 import kotlinx.coroutines.delay
 
 /** 一次操作的浮动反馈：动作类型 + 递增序号（用于重播动画） */
 private data class SwipeFeedback(val action: SwipeAction, val seq: Int)
-
-/** 全屏查看器状态 */
-private data class ViewerState(val items: List<MediaItem>, val index: Int)
 
 /** 主滑动页：三入口 + 卡片流 + 三操作按钮（带箭头、计数、浮动数字） */
 @Composable
@@ -89,7 +85,6 @@ fun SwipeScreen(
 
     var feedback by remember { mutableStateOf<SwipeFeedback?>(null) }
     var seq by remember { mutableIntStateOf(0) }
-    var viewing by remember { mutableStateOf<ViewerState?>(null) }
 
     // 浮动数字 750ms 后自动消失
     LaunchedEffect(feedback?.seq) {
@@ -174,13 +169,14 @@ fun SwipeScreen(
                         .alpha(0.5f)
                         .background(C.Line, RoundedCornerShape(20.dp))
                 )
-                SwipeCard(
-                    item = item,
-                    sensitivity = settings.gestureSensitivity,
-                    onSwiped = { action -> act(action) },
-                    onTap = { viewing = ViewerState(queue, index) },
-                    onPlay = { viewing = ViewerState(queue, index) }
-                )
+                key(item.id) {
+                    SwipeCard(
+                        item = item,
+                        sensitivity = settings.gestureSensitivity,
+                        onSwiped = { action -> act(action) },
+                        videoAutoPlay = settings.videoAutoPlay
+                    )
+                }
             }
         }
 
@@ -206,9 +202,6 @@ fun SwipeScreen(
                 action = SwipeAction.TRASH, feedback = feedback, onAction = { act(SwipeAction.TRASH) }
             )
         }
-    }
-    viewing?.let { state ->
-        MediaViewer(items = state.items, initialIndex = state.index, onClose = { viewing = null })
     }
     }
 }
