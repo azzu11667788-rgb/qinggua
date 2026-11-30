@@ -91,13 +91,13 @@ fun SwipeScreen(
         }
 
         // 卡片区
+        val index = cursor.coerceIn(0, queue.size)
         Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
         ) {
-            val index = cursor.coerceIn(0, queue.size)
             if (queue.isEmpty() || index >= queue.size) {
                 EmptyQueue(onOpenFilter)
             } else {
@@ -119,6 +119,28 @@ fun SwipeScreen(
                     },
                     onDragOffset = { dropActive = it > 60f }
                 )
+            }
+        }
+
+        // 手势兜底按钮：万一手滑不准，点按钮也能完成同样操作
+        if (!queue.isEmpty() && index < queue.size) {
+            val currentItem = queue[index]
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+            ) {
+                ActionButton("保留", onClick = {
+                    vm.swipe(currentItem, SwipeAction.KEEP, lane, index)
+                    vm.setCursor(lane, index + 1)
+                }, modifier = Modifier.weight(1f), color = C.Keep, background = C.KeepBg)
+                ActionButton("待定", onClick = {
+                    vm.swipe(currentItem, SwipeAction.PENDING, lane, index)
+                    vm.setCursor(lane, index + 1)
+                }, modifier = Modifier.weight(1f), color = C.Pending, background = C.PendingBg)
+                ActionButton("删除", onClick = {
+                    vm.swipe(currentItem, SwipeAction.TRASH, lane, index)
+                    vm.setCursor(lane, index + 1)
+                }, modifier = Modifier.weight(1f), color = C.Delete, background = C.DeleteBg)
             }
         }
 
