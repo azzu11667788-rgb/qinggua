@@ -6,7 +6,6 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
-import com.qinggua.app.util.ThumbnailCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -84,10 +83,9 @@ object MediaRepository {
             val cr = context.contentResolver
             if (includeImages) result += query(cr, false)
             if (includeVideos) result += query(cr, true)
-            val unique = result.distinctBy { "${it.isVideo}_${it.id}" }
-            // IO 线程预生成视频首帧，UI 直接取缓存，不再显示空白/黑块
-            ThumbnailCache.preload(context, unique.filter { it.isVideo })
-            unique
+            // 注意：视频首帧生成放到独立后台任务，不能阻塞媒体列表加载，
+            // 否则某个视频解码卡住时整个相册会显示为空。
+            result.distinctBy { "${it.isVideo}_${it.id}" }
         }
 
     private fun query(cr: ContentResolver, isVideo: Boolean): List<MediaItem> {
