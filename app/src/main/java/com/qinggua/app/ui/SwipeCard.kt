@@ -140,7 +140,8 @@ fun SwipeCard(
             )
         }
 
-        // 信息栏 + 视频播放/停止按钮都放在画面下方，不遮挡中间画面
+        // 播放中由 VideoPlayer 自带底部控制条；未播放时才显示信息栏 + 播放按钮，避免重叠
+        if (!(item.isVideo && playing)) {
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -177,6 +178,7 @@ fun SwipeCard(
                     Text(bits.joinToString(" · "), color = Color(0xDDFFFFFF), fontSize = 11.sp)
                 }
             }
+        }
         }
 
         // 三个方向印章常驻，用 graphicsLayer 的 alpha 控制显隐 —— 拖动时零重组
