@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +26,8 @@ import com.qinggua.app.data.Bucket
 @Composable
 fun KeptScreen(vm: AppViewModel) {
     val items = vm.itemsIn(Bucket.KEPT)
+    val all by vm.all.collectAsState()
+    all.size
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val aliveSelected = selected.intersect(items.map { it.id }.toSet())
 
