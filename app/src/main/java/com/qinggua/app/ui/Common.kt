@@ -90,7 +90,7 @@ private fun GridCell(
             .clickable { if (selectionMode) onToggle() else onTap() }
     ) {
         AsyncImage(
-            model = if (item.isVideo) (ThumbnailCache.get(item.id) ?: item.uri) else item.uri,
+            model = if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri,
             contentDescription = item.displayName,
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
