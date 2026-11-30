@@ -68,10 +68,7 @@ fun TrashScreen(vm: AppViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("回收箱", "共 ${items.size} 张 · 未真删前可随时恢复") {
-            TextButton(onClick = { if (items.isNotEmpty()) viewingIndex = 0 }) {
-                Text("看大图", color = C.Info, fontSize = 13.sp)
-            }
+        ScreenHeader("回收箱", "共 ${items.size} 张 · 点图看大图，长按圈圈拖动可批量选") {
             TextButton(onClick = {
                 selected = if (aliveSelected.size == items.size && items.isNotEmpty())
                     emptySet() else items.map { it.id }.toSet()
@@ -90,10 +87,13 @@ fun TrashScreen(vm: AppViewModel) {
 
         MediaGrid(
             items = items,
-            selectionMode = true,
+            selectionMode = false,
+            viewWithSelection = true,
             selected = aliveSelected,
             onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
-            onTap = {},
+            onTap = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) },
+            onSelectStart = { id -> selected = selected + id },
+            onSelectEnter = { id -> if (id !in selected) selected = selected + id },
             modifier = Modifier.weight(1f),
             fill = false
         )
