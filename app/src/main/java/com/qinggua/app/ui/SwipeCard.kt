@@ -42,6 +42,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -79,10 +80,12 @@ fun SwipeCard(
         playing = item.isVideo && videoAutoPlay
     }
     // 首帧后台生成完成后自动刷新静帧，不再停留在空白
+    val context = LocalContext.current
     val thumbVersion by ThumbnailCache.version.collectAsState()
     val stillModel = remember(item, thumbVersion) {
         if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri
     }
+    val imageLoader = remember { ThumbnailCache.imageLoader(context) }
     // Float 专用状态，避免装箱；仅绘制阶段读取
     var dx by remember { mutableFloatStateOf(0f) }
     var dy by remember { mutableFloatStateOf(0f) }
@@ -154,6 +157,7 @@ fun SwipeCard(
                 model = stillModel,
                 contentDescription = item.displayName,
                 contentScale = ContentScale.Fit,
+                imageLoader = imageLoader,
                 modifier = Modifier.fillMaxSize()
             )
         }

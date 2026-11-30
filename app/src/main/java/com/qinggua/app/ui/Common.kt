@@ -41,6 +41,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -150,11 +151,13 @@ private fun GridCell(
     onTap: () -> Unit
 ) {
     val showCircle = selectionMode || viewWithSelection
-    // 首帧在后台生成，缓存版本变化时重新取图，避免一直显示空白格
+    val context = LocalContext.current
+    // 首帧在后台生成，缓存版本变化时重新取图；始终用能解码视频的图片加载器兜底
     val thumbVersion by ThumbnailCache.version.collectAsState()
     val imageModel = remember(item, thumbVersion) {
         if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri
     }
+    val imageLoader = remember { ThumbnailCache.imageLoader(context) }
     Box(
         modifier = Modifier
             .aspectRatio(1f)
@@ -166,6 +169,7 @@ private fun GridCell(
             model = imageModel,
             contentDescription = item.displayName,
             contentScale = ContentScale.Fit,
+            imageLoader = imageLoader,
             modifier = Modifier.fillMaxSize()
         )
         // 视频标识：左下角播放图标 + 时长，和照片区分

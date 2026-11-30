@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import android.os.Build
 import android.provider.MediaStore
+import coil.ImageLoader
+import coil.decode.VideoFrameDecoder
 import com.qinggua.app.data.MediaItem
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,6 +31,19 @@ object ThumbnailCache {
     val version: StateFlow<Int> = _version
 
     fun get(item: MediaItem): Bitmap? = synchronized(cache) { cache[keyOf(item)] }
+
+    @Volatile
+    private var sharedLoader: ImageLoader? = null
+
+    /**
+     * 统一的图片加载器：带视频帧解码能力。
+     * 系统缩略图/手写缓存拿不到时，Coil 仍可直接从 video uri 解出首帧，避免视频格空白。
+     */
+    fun imageLoader(context: Context): ImageLoader = sharedLoader ?: synchronized(this) {
+        sharedLoader ?: ImageLoader.Builder(context.applicationContext)
+            .components { add(VideoFrameDecoder.Factory()) }
+            .build().also { sharedLoader = it }
+    }
 
     /** 在独立后台协程中调用，提前生成所有视频首帧 */
     fun preload(context: Context, videos: List<MediaItem>) {
