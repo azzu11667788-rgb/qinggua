@@ -23,8 +23,11 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,58 +63,67 @@ fun SwipeCard(
     onTap: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
-    val offsetX = remember { Animatable(0f) }
-    val offsetY = remember { Animatable(0f) }
+    // 用普通 Float 状态同步记录拖动位置：pointerInput 的回调不在协程里，
+    // 用 Animatable + scope.launch 异步写入会导致松手时读到旧值、手势失效。
+    var dx by remember { mutableStateOf(0f) }
+    var dy by remember { mutableStateOf(0f) }
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val thresholdPx = with(density) { (configuration.screenWidthDp.dp * sensitivity).toPx() }
 
-    suspend fun settle(action: SwipeAction?) {
-        if (action != null) {
-            onSwiped(action)
-            offsetX.snapTo(0f)
-            offsetY.snapTo(0f)
-        } else {
-            offsetX.animateTo(0f, spring())
-            offsetY.animateTo(0f, spring())
-        }
-        onDragOffset(0f)
-    }
-
     fun decide(): SwipeAction? = when {
-        offsetX.value <= -thresholdPx && SwipeAction.KEEP in enabledActions -> SwipeAction.KEEP
-        offsetX.value >= thresholdPx && SwipeAction.TRASH in enabledActions -> SwipeAction.TRASH
-        offsetY.value >= thresholdPx && SwipeAction.PENDING in enabledActions -> SwipeAction.PENDING
+        dx <= -thresholdPx && SwipeAction.KEEP in enabledActions -> SwipeAction.KEEP
+        dx >= thresholdPx && SwipeAction.TRASH in enabledActions -> SwipeAction.TRASH
+        dy >= thresholdPx && SwipeAction.PENDING in enabledActions -> SwipeAction.PENDING
         else -> null
     }
 
-    val progressX = (offsetX.value / thresholdPx).coerceIn(-1f, 1f)
-    val progressY = (offsetY.value / thresholdPx).coerceIn(0f, 1f)
+    val progressX = (dx / thresholdPx).coerceIn(-1f, 1f)
+    val progressY = (dy / thresholdPx).coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                translationX = offsetX.value
-                translationY = offsetY.value
-                rotationZ = offsetX.value / 45f
+                translationX = dx
+                translationY = dy
+                rotationZ = dx / 45f
                 alpha = 1f - (progressX.absoluteValue * 0.25f)
             }
             .pointerInput(item.id) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        scope.launch {
-                            offsetX.snapTo(offsetX.value + dragAmount.x)
-                            offsetY.snapTo((offsetY.value + dragAmount.y).coerceAtLeast(0f))
-                        }
-                        onDragOffset(offsetY.value)
+                        // 同步累加，松手时 decide() 能读到实时位置
+                        dx += dragAmount.x
+                        dy = (dy + dragAmount.y).coerceAtLeast(0f)
+                        onDragOffset(dy)
                     },
                     onDragEnd = {
-                        scope.launch { settle(decide()) }
+                        val action = decide()
+                        if (action != null) {
+                            onSwiped(action)
+                            dx = 0f
+                            dy = 0f
+                        } else {
+                            // 没到阈值：从当前位置弹回原点
+                            scope.launch {
+                                val ax = Animatable(dx)
+                                val ay = Animatable(dy)
+                                launch { ax.animateTo(0f, spring()) { dx = value } }
+                                launch { ay.animateTo(0f, spring()) { dy = value } }
+                            }
+                        }
+                        onDragOffset(0f)
                     },
                     onDragCancel = {
-                        scope.launch { settle(null) }
+                        scope.launch {
+                            val ax = Animatable(dx)
+                            val ay = Animatable(dy)
+                            launch { ax.animateTo(0f, spring()) { dx = value } }
+                            launch { ay.animateTo(0f, spring()) { dy = value } }
+                        }
+                        onDragOffset(0f)
                     }
                 )
             }
