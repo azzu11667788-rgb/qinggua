@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -24,8 +25,10 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -63,9 +66,14 @@ fun SwipeCard(
     onSwiped: (SwipeAction) -> Unit,
     onDragOffset: (Float) -> Unit = {},
     onTap: () -> Unit = {},
-    onPlay: () -> Unit = {}
+    videoAutoPlay: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
+    // 视频在卡片内原地播放，不跳全屏
+    var playing by remember { mutableStateOf(false) }
+    LaunchedEffect(item.id, videoAutoPlay) {
+        playing = item.isVideo && videoAutoPlay
+    }
     // Float 专用状态，避免装箱；仅绘制阶段读取
     var dx by remember { mutableFloatStateOf(0f) }
     var dy by remember { mutableFloatStateOf(0f) }
@@ -121,24 +129,41 @@ fun SwipeCard(
             .clip(RoundedCornerShape(20.dp))
             .background(Color(0xFF141414))
     ) {
-        AsyncImage(
-            model = if (item.isVideo) (ThumbnailCache.get(item.id) ?: item.uri) else item.uri,
-            contentDescription = item.displayName,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
-        )
-
-        if (item.isVideo) {
+        if (item.isVideo && playing) {
+            VideoPlayer(item, autoPlay = true)
+            // 小关闭按钮：停止原地播放，回到首帧
             Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .size(56.dp)
+                    .align(Alignment.TopEnd)
+                    .padding(10.dp)
+                    .size(32.dp)
                     .clip(RoundedCornerShape(50))
                     .background(Color(0x99000000))
-                    .clickable { onPlay() },
+                    .clickable { playing = false },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                Icon(Icons.Rounded.Close, "停止播放", tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+        } else {
+            AsyncImage(
+                model = if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri,
+                contentDescription = item.displayName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+
+            if (item.isVideo) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x99000000))
+                        .clickable { playing = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(32.dp))
+                }
             }
         }
 
