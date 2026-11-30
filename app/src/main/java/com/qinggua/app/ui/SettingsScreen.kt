@@ -32,6 +32,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qinggua.app.data.AppViewModel
 
+/** 灵敏度档位：高最灵敏（默认），中比旧版中更灵敏，低等于旧版中 */
+private fun sensitivityLabel(value: Float): String = when {
+    kotlin.math.abs(value - 0.20f) < 0.005f -> "高"
+    kotlin.math.abs(value - 0.28f) < 0.005f -> "中"
+    else -> "低"
+}
+
 /** 设置页 */
 @Composable
 fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
@@ -59,8 +66,8 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 Divider()
                 ChoiceRow(
                     "手势灵敏度",
-                    currentLabel = when (s.gestureSensitivity) { 0.5f -> "低"; 0.2f -> "高"; else -> "中" },
-                    listOf("低" to 0.5f, "中" to 0.35f, "高" to 0.2f)
+                    currentLabel = sensitivityLabel(s.gestureSensitivity),
+                    listOf("低" to 0.35f, "中" to 0.28f, "高" to 0.20f)
                 ) { _, value ->
                     vm.updateSettings { it.copy(gestureSensitivity = value as Float) }
                 }
