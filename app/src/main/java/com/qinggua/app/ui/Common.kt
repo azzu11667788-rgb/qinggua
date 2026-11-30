@@ -3,6 +3,8 @@ package com.qinggua.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,12 +27,21 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.awaitPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -38,7 +49,7 @@ import com.qinggua.app.data.MediaItem
 import com.qinggua.app.util.Format
 import com.qinggua.app.util.ThumbnailCache
 
-/** 九宫格缩略图，支持选择模式 */
+/** 九宫格缩略图。selectionMode=点击即选择；viewWithSelection=点图看大图、点圈选择、拖圈批量选 */
 @Composable
 fun MediaGrid(
     items: List<MediaItem>,
@@ -47,7 +58,11 @@ fun MediaGrid(
     onToggle: (Long) -> Unit,
     onTap: (MediaItem) -> Unit,
     modifier: Modifier = Modifier,
-    fill: Boolean = true
+    fill: Boolean = true,
+    viewWithSelection: Boolean = false,
+    onSelectStart: (Long) -> Unit = {},
+    onSelectEnter: (Long) -> Unit = {},
+    onSelectEnd: () -> Unit = {}
 ) {
     if (items.isEmpty()) {
         Box(if (fill) modifier.fillMaxSize() else modifier, contentAlignment = Alignment.Center) {
@@ -55,9 +70,58 @@ fun MediaGrid(
         }
         return
     }
+
+    var gridSize by remember { mutableStateOf(IntSize.Zero) }
+    var dragActive by remember { mutableStateOf(false) }
+    var lastIndex by remember { mutableIntStateOf(-1) }
+
+    fun indexAt(x: Float, y: Float): Int {
+        val cell = gridSize.width / 3f
+        if (cell <= 0f) return -1
+        val col = (x / cell).toInt().coerceIn(0, 2)
+        val row = (y / cell).toInt()
+        val idx = row * 3 + col
+        return if (idx in items.indices) idx else -1
+    }
+
+    fun isCircle(x: Float, y: Float, idx: Int): Boolean {
+        val cell = gridSize.width / 3f
+        val localX = x - (idx % 3) * cell
+        val localY = y - (idx / 3) * cell
+        return localX > cell * 0.60f && localY < cell * 0.32f
+    }
+
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
-        modifier = if (fill) modifier.fillMaxSize() else modifier,
+        modifier = (if (fill) modifier.fillMaxSize() else modifier)
+            .onGloballyPositioned { gridSize = it.size }
+            .pointerInput(viewWithSelection, items.size) {
+                if (!viewWithSelection) return@pointerInput
+                // 只在「从圈圈上按下」时接管手势；其它区域不消费事件，保证网格仍可正常滚动
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val startIdx = indexAt(down.position.x, down.position.y)
+                    if (startIdx < 0 || !isCircle(down.position.x, down.position.y, startIdx)) return@awaitEachGesture
+                    down.consume()
+                    dragActive = true
+                    lastIndex = startIdx
+                    onSelectStart(items[startIdx].id)
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: continue
+                        val idx = indexAt(change.position.x, change.position.y)
+                        if (idx >= 0 && idx != lastIndex) {
+                            lastIndex = idx
+                            onSelectEnter(items[idx].id)
+                        }
+                        change.consume()
+                        if (!change.pressed) break
+                    }
+                    onSelectEnd()
+                    dragActive = false
+                    lastIndex = -1
+                }
+            },
         contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -66,6 +130,7 @@ fun MediaGrid(
             GridCell(
                 item = item,
                 selectionMode = selectionMode,
+                viewWithSelection = viewWithSelection,
                 isSelected = item.id in selected,
                 onToggle = { onToggle(item.id) },
                 onTap = { onTap(item) }
@@ -78,10 +143,12 @@ fun MediaGrid(
 private fun GridCell(
     item: MediaItem,
     selectionMode: Boolean,
+    viewWithSelection: Boolean,
     isSelected: Boolean,
     onToggle: () -> Unit,
     onTap: () -> Unit
 ) {
+    val showCircle = selectionMode || viewWithSelection
     Box(
         modifier = Modifier
             .aspectRatio(1f)
@@ -95,14 +162,15 @@ private fun GridCell(
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
-        if (selectionMode) {
+        if (showCircle) {
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(6.dp)
                     .size(24.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(if (isSelected) C.Keep else Color(0x88000000)),
+                    .background(if (isSelected) C.Keep else Color(0x88000000))
+                    .clickable { onToggle() },
                 contentAlignment = Alignment.Center
             ) {
                 if (isSelected) {
