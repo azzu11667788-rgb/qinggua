@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import com.qinggua.app.util.ThumbnailCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -83,7 +84,10 @@ object MediaRepository {
             val cr = context.contentResolver
             if (includeImages) result += query(cr, false)
             if (includeVideos) result += query(cr, true)
-            result.distinctBy { "${it.isVideo}_${it.id}" }
+            val unique = result.distinctBy { "${it.isVideo}_${it.id}" }
+            // IO 线程预生成视频首帧，UI 直接取缓存，不再显示空白/黑块
+            ThumbnailCache.preload(context, unique.filter { it.isVideo })
+            unique
         }
 
     private fun query(cr: ContentResolver, isVideo: Boolean): List<MediaItem> {
