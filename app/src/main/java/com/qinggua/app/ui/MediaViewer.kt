@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.qinggua.app.data.MediaItem
@@ -172,7 +173,7 @@ fun VideoPlayer(
                     player = exoPlayer
                     useController = false
                     // FIT：原始比例与区域一致时铺满，不一致时留黑边，不拉伸、不裁剪
-                    setResizeMode(PlayerView.RESIZE_MODE_FIT)
+                    setResizeMode(AspectRatioFrameLayout.RESIZE_MODE_FIT)
                     setBackgroundColor(android.graphics.Color.BLACK)
                 }
             },
