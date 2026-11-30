@@ -41,6 +41,7 @@ fun TrashScreen(vm: AppViewModel) {
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by remember { mutableStateOf(false) }
     var pendingTargets by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
+    var viewingIndex by remember { mutableStateOf<Int?>(null) }
 
     val deleteLauncher: ActivityResultLauncher<IntentSenderRequest> =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -66,6 +67,9 @@ fun TrashScreen(vm: AppViewModel) {
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
         ScreenHeader("回收箱", "共 ${items.size} 张 · 未真删前可随时恢复") {
+            TextButton(onClick = { if (items.isNotEmpty()) viewingIndex = 0 }) {
+                Text("看大图", color = C.Info, fontSize = 13.sp)
+            }
             TextButton(onClick = {
                 selected = if (aliveSelected.size == items.size && items.isNotEmpty())
                     emptySet() else items.map { it.id }.toSet()
@@ -117,6 +121,10 @@ fun TrashScreen(vm: AppViewModel) {
                 )
             }
         }
+    }
+
+    viewingIndex?.let { idx ->
+        MediaViewer(items = items, initialIndex = idx, onClose = { viewingIndex = null })
     }
 
     if (confirmDelete) {
