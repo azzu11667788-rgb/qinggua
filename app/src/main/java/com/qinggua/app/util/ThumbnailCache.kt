@@ -1,0 +1,54 @@
+package com.qinggua.app.util
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
+import com.qinggua.app.data.MediaItem
+
+/**
+ * 视频首帧缓存。
+ * 直接从 MediaStore 的 video uri 解码，Coil 通常拿不到画面，
+ * 因此用 MediaMetadataRetriever 在 IO 线程提前取首帧并缓存成 Bitmap。
+ */
+object ThumbnailCache {
+
+    private const val MAX_ENTRIES = 300
+    private val cache = object : LinkedHashMap<Long, Bitmap>(MAX_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Bitmap>?): Boolean = size > MAX_ENTRIES
+    }
+
+    fun get(id: Long): Bitmap? = synchronized(cache) { cache[id] }
+
+    /** 在 MediaRepository 的 IO 线程中调用，提前生成所有视频首帧 */
+    fun preload(context: Context, videos: List<MediaItem>) {
+        videos.forEach { item ->
+            if (get(item.id) != null) return@forEach
+            val bitmap = try {
+                val retriever = MediaMetadataRetriever()
+                val raw = try {
+                    retriever.setDataSource(context, item.uri)
+                    retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                        ?: retriever.getFrameAtTime(-1L)
+                } finally {
+                    try { retriever.release() } catch (ignored: Exception) { }
+                }
+                raw?.let { scale(it) }
+            } catch (e: Exception) {
+                null
+            }
+            if (bitmap != null) synchronized(cache) { cache[item.id] = bitmap }
+        }
+    }
+
+    private fun scale(src: Bitmap): Bitmap {
+        val maxSide = 480
+        val ratio = minOf(1f, maxSide.toFloat() / maxOf(src.width, src.height))
+        if (ratio >= 1f) return src
+        return Bitmap.createScaledBitmap(
+            src,
+            (src.width * ratio).toInt().coerceAtLeast(1),
+            (src.height * ratio).toInt().coerceAtLeast(1),
+            true
+        )
+    }
+}
