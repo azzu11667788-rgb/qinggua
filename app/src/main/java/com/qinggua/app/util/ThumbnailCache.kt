@@ -13,16 +13,19 @@ import com.qinggua.app.data.MediaItem
 object ThumbnailCache {
 
     private const val MAX_ENTRIES = 300
-    private val cache = object : LinkedHashMap<Long, Bitmap>(MAX_ENTRIES, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, Bitmap>?): Boolean = size > MAX_ENTRIES
+    // MediaStore 的图片表和视频表 id 会重复，必须带类型做 key，否则视频首帧会串到照片上
+    private val cache = object : LinkedHashMap<String, Bitmap>(MAX_ENTRIES, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Bitmap>?): Boolean = size > MAX_ENTRIES
     }
 
-    fun get(id: Long): Bitmap? = synchronized(cache) { cache[id] }
+    private fun keyOf(item: MediaItem): String = "${if (item.isVideo) "v" else "i"}_${item.id}"
 
-    /** 在 MediaRepository 的 IO 线程中调用，提前生成所有视频首帧 */
+    fun get(item: MediaItem): Bitmap? = synchronized(cache) { cache[keyOf(item)] }
+
+    /** 在独立后台协程中调用，提前生成所有视频首帧 */
     fun preload(context: Context, videos: List<MediaItem>) {
         videos.forEach { item ->
-            if (get(item.id) != null) return@forEach
+            if (get(item) != null) return@forEach
             val bitmap = try {
                 val retriever = MediaMetadataRetriever()
                 val raw = try {
@@ -36,7 +39,7 @@ object ThumbnailCache {
             } catch (e: Exception) {
                 null
             }
-            if (bitmap != null) synchronized(cache) { cache[item.id] = bitmap }
+            if (bitmap != null) synchronized(cache) { cache[keyOf(item)] = bitmap }
         }
     }
 
