@@ -87,7 +87,9 @@ fun TrashScreen(vm: AppViewModel) {
             selectionMode = true,
             selected = aliveSelected,
             onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
-            onTap = {}
+            onTap = {},
+            modifier = Modifier.weight(1f),
+            fill = false
         )
 
         Box(modifier = Modifier.fillMaxWidth().background(C.Surface).padding(horizontal = 16.dp, vertical = 14.dp)) {
