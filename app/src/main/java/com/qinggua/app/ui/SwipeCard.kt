@@ -131,19 +131,6 @@ fun SwipeCard(
     ) {
         if (item.isVideo && playing) {
             VideoPlayer(item, autoPlay = true)
-            // 小关闭按钮：停止原地播放，回到首帧
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(10.dp)
-                    .size(32.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0x99000000))
-                    .clickable { playing = false },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.Close, "停止播放", tint = Color.White, modifier = Modifier.size(18.dp))
-            }
         } else {
             AsyncImage(
                 model = if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri,
@@ -151,22 +138,9 @@ fun SwipeCard(
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
             )
-
-            if (item.isVideo) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.Center)
-                        .size(56.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x99000000))
-                        .clickable { playing = true },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(32.dp))
-                }
-            }
         }
 
+        // 信息栏 + 视频播放/停止按钮都放在画面下方，不遮挡中间画面
         Box(
             modifier = Modifier
                 .align(Alignment.BottomStart)
@@ -174,14 +148,34 @@ fun SwipeCard(
                 .background(Color(0x99000000))
                 .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
-            Column {
-                Text(Format.dateTime(item.timeMs), color = Color.White, fontSize = 13.sp)
-                Spacer(Modifier.height(3.dp))
-                val bits = mutableListOf<String>()
-                Format.location(item)?.let { bits.add(it) }
-                bits.add(Format.size(item.sizeBytes))
-                if (item.isVideo && item.durationMs > 0) bits.add(Format.duration(item.durationMs))
-                Text(bits.joinToString(" · "), color = Color(0xDDFFFFFF), fontSize = 11.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (item.isVideo) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0x55FFFFFF))
+                            .clickable { playing = !playing },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (playing) Icons.Rounded.Close else Icons.Rounded.PlayArrow,
+                            "播放或停止",
+                            tint = Color.White,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(Format.dateTime(item.timeMs), color = Color.White, fontSize = 13.sp)
+                    Spacer(Modifier.height(3.dp))
+                    val bits = mutableListOf<String>()
+                    Format.location(item)?.let { bits.add(it) }
+                    bits.add(Format.size(item.sizeBytes))
+                    if (item.isVideo && item.durationMs > 0) bits.add(Format.duration(item.durationMs))
+                    Text(bits.joinToString(" · "), color = Color(0xDDFFFFFF), fontSize = 11.sp)
+                }
             }
         }
 
