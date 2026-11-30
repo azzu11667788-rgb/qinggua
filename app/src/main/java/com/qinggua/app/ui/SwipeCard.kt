@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +77,11 @@ fun SwipeCard(
     var playing by remember { mutableStateOf(false) }
     LaunchedEffect(item.id, videoAutoPlay) {
         playing = item.isVideo && videoAutoPlay
+    }
+    // 首帧后台生成完成后自动刷新静帧，不再停留在空白
+    val thumbVersion by ThumbnailCache.version.collectAsState()
+    val stillModel = remember(item, thumbVersion) {
+        if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri
     }
     // Float 专用状态，避免装箱；仅绘制阶段读取
     var dx by remember { mutableFloatStateOf(0f) }
@@ -145,7 +151,7 @@ fun SwipeCard(
             )
         } else {
             AsyncImage(
-                model = if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri,
+                model = stillModel,
                 contentDescription = item.displayName,
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()

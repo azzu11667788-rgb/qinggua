@@ -24,6 +24,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -148,6 +149,11 @@ private fun GridCell(
     onTap: () -> Unit
 ) {
     val showCircle = selectionMode || viewWithSelection
+    // 首帧在后台生成，缓存版本变化时重新取图，避免一直显示空白格
+    val thumbVersion by ThumbnailCache.version.collectAsState()
+    val imageModel = remember(item, thumbVersion) {
+        if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri
+    }
     Box(
         modifier = Modifier
             .aspectRatio(1f)
@@ -156,11 +162,29 @@ private fun GridCell(
             .clickable { if (selectionMode) onToggle() else onTap() }
     ) {
         AsyncImage(
-            model = if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri,
+            model = imageModel,
             contentDescription = item.displayName,
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
+        // 视频标识：左下角播放图标 + 时长，和照片区分
+        if (item.isVideo) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0x99000000))
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                if (item.durationMs > 0) {
+                    Spacer(Modifier.width(3.dp))
+                    Text(Format.duration(item.durationMs), color = Color.White, fontSize = 10.sp)
+                }
+            }
+        }
         if (showCircle) {
             Box(
                 modifier = Modifier

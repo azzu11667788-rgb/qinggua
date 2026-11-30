@@ -231,9 +231,9 @@ class MainActivity : FragmentActivity() {
 
     private enum class Tab(val label: String, val icon: ImageVector) {
         SWIPE("整理", Icons.Rounded.Home),
+        KEPT("已保留", Icons.Rounded.FavoriteBorder),
         PENDING("待定", Icons.Rounded.Schedule),
         TRASH("回收箱", Icons.Rounded.DeleteOutline),
-        KEPT("已保留", Icons.Rounded.FavoriteBorder),
         SETTINGS("设置", Icons.Rounded.Settings)
     }
 

@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
 import com.qinggua.app.data.MediaItem
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 视频首帧缓存。
@@ -19,6 +21,10 @@ object ThumbnailCache {
     }
 
     private fun keyOf(item: MediaItem): String = "${if (item.isVideo) "v" else "i"}_${item.id}"
+
+    // 后台首帧生成完成后通知界面取新图，否则网格会一直停留在空白格
+    private val _version = MutableStateFlow(0)
+    val version: StateFlow<Int> = _version
 
     fun get(item: MediaItem): Bitmap? = synchronized(cache) { cache[keyOf(item)] }
 
@@ -39,7 +45,10 @@ object ThumbnailCache {
             } catch (e: Exception) {
                 null
             }
-            if (bitmap != null) synchronized(cache) { cache[keyOf(item)] = bitmap }
+            if (bitmap != null) {
+                synchronized(cache) { cache[keyOf(item)] = bitmap }
+                _version.value = _version.value + 1
+            }
         }
     }
 
