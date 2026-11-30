@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.qinggua.app.data.MediaItem
 import com.qinggua.app.util.Format
+import com.qinggua.app.util.ThumbnailCache
 
 /** 九宫格缩略图，支持选择模式 */
 @Composable
@@ -89,9 +90,9 @@ private fun GridCell(
             .clickable { if (selectionMode) onToggle() else onTap() }
     ) {
         AsyncImage(
-            model = item.uri,
+            model = if (item.isVideo) (ThumbnailCache.get(item.id) ?: item.uri) else item.uri,
             contentDescription = item.displayName,
-            contentScale = ContentScale.Crop,
+            contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize()
         )
         if (selectionMode) {
