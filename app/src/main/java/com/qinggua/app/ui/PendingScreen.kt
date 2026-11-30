@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +47,7 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
 
     // 记录当前审核到第几张；滑动后 item 从列表移除，下一张自动补位到同一位置
     var reviewingIndex by remember { mutableStateOf<Int?>(null) }
+    var landscapeItem by remember { mutableStateOf<MediaItem?>(null) }
 
     LaunchedEffect(items.size) {
         val idx = reviewingIndex
@@ -57,43 +57,54 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
     }
 
-    if (reviewingIndex != null && items.isNotEmpty()) {
-        val idx = reviewingIndex!!.coerceIn(0, items.lastIndex)
-        val current = items[idx]
-        key(current.id) {
-            PendingReview(
-                vm = vm,
-                item = current,
-                queueSize = items.size,
-                videoAutoPlay = settings.videoAutoPlay,
-                onSwiped = { action -> vm.swipe(current, action, Lane.ALL, 0) },
-                onDone = { reviewingIndex = null }
-            )
-        }
-        return
-    }
-
-    Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("待定", "共 ${items.size} 张 · 下滑进来的照片都在这里") {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
+    Box(modifier = Modifier.fillMaxSize()) {
+        if (reviewingIndex != null && items.isNotEmpty()) {
+            val idx = reviewingIndex!!.coerceIn(0, items.lastIndex)
+            val current = items[idx]
+            key(current.id) {
+                PendingReview(
+                    vm = vm,
+                    item = current,
+                    queueSize = items.size,
+                    videoAutoPlay = settings.videoAutoPlay,
+                    gesturesEnabled = landscapeItem == null,
+                    onRequestLandscape = { landscapeItem = it },
+                    onSwiped = { action -> vm.swipe(current, action, Lane.ALL, 0) },
+                    onDone = { reviewingIndex = null }
+                )
+            }
+        } else {
+            Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
+                ScreenHeader("待定", "共 ${items.size} 张 · 下滑进来的照片都在这里") {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(C.PendingBg)
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                ) {
+                    Text("这里只能左滑保留或右滑删除，不能再次待定", color = C.Pending, fontSize = 12.sp)
+                }
+                MediaGrid(
+                    items = items,
+                    selectionMode = false,
+                    selected = emptySet(),
+                    onToggle = {},
+                    onTap = { item -> reviewingIndex = items.indexOf(item).coerceAtLeast(0) }
+                )
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(C.PendingBg)
-                .padding(horizontal = 18.dp, vertical = 10.dp)
-        ) {
-            Text("这里只能左滑保留或右滑删除，不能再次待定", color = C.Pending, fontSize = 12.sp)
+
+        landscapeItem?.let { item ->
+            LandscapeVideoPlayer(
+                item = item,
+                autoPlay = settings.videoAutoPlay,
+                onClose = { landscapeItem = null }
+            )
         }
-        MediaGrid(
-            items = items,
-            selectionMode = false,
-            selected = emptySet(),
-            onToggle = {},
-            onTap = { item -> reviewingIndex = items.indexOf(item).coerceAtLeast(0) }
-        )
     }
 }
 
@@ -103,6 +114,8 @@ private fun PendingReview(
     item: MediaItem,
     queueSize: Int,
     videoAutoPlay: Boolean,
+    gesturesEnabled: Boolean,
+    onRequestLandscape: (MediaItem) -> Unit,
     onSwiped: (SwipeAction) -> Unit,
     onDone: () -> Unit
 ) {
@@ -132,6 +145,8 @@ private fun PendingReview(
                 sensitivity = settings.gestureSensitivity,
                 enabledActions = setOf(SwipeAction.KEEP, SwipeAction.TRASH),
                 videoAutoPlay = videoAutoPlay,
+                gesturesEnabled = gesturesEnabled,
+                onRequestLandscape = { onRequestLandscape(item) },
                 onSwiped = onSwiped
             )
         }

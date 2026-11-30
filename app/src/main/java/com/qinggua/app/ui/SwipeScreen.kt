@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.sp
 import com.qinggua.app.data.AppViewModel
 import com.qinggua.app.data.Bucket
 import com.qinggua.app.data.Lane
+import com.qinggua.app.data.MediaItem
 import com.qinggua.app.data.SwipeAction
 import kotlinx.coroutines.delay
 
@@ -85,6 +86,8 @@ fun SwipeScreen(
 
     var feedback by remember { mutableStateOf<SwipeFeedback?>(null) }
     var seq by remember { mutableIntStateOf(0) }
+    // 横屏播放期间冻结整理操作，退出横屏后才恢复左滑右滑
+    var landscapeItem by remember { mutableStateOf<MediaItem?>(null) }
 
     // 浮动数字 750ms 后自动消失
     LaunchedEffect(feedback?.seq) {
@@ -102,6 +105,7 @@ fun SwipeScreen(
 
     // 统一执行分类：手势滑动和按钮点击都走这里
     fun act(action: SwipeAction) {
+        if (landscapeItem != null) return
         if (queue.isEmpty() || index >= queue.size) return
         val item = queue[index]
         vm.swipe(item, action, lane, index)
@@ -174,7 +178,9 @@ fun SwipeScreen(
                         item = item,
                         sensitivity = settings.gestureSensitivity,
                         onSwiped = { action -> act(action) },
-                        videoAutoPlay = settings.videoAutoPlay
+                        videoAutoPlay = settings.videoAutoPlay,
+                        gesturesEnabled = landscapeItem == null,
+                        onRequestLandscape = { landscapeItem = item }
                     )
                 }
             }
@@ -202,6 +208,14 @@ fun SwipeScreen(
                 action = SwipeAction.TRASH, feedback = feedback, onAction = { act(SwipeAction.TRASH) }
             )
         }
+    }
+
+    landscapeItem?.let { item ->
+        LandscapeVideoPlayer(
+            item = item,
+            autoPlay = settings.videoAutoPlay,
+            onClose = { landscapeItem = null }
+        )
     }
     }
 }

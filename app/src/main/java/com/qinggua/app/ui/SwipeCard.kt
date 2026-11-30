@@ -2,6 +2,7 @@ package com.qinggua.app.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -66,7 +67,9 @@ fun SwipeCard(
     onSwiped: (SwipeAction) -> Unit,
     onDragOffset: (Float) -> Unit = {},
     onTap: () -> Unit = {},
-    videoAutoPlay: Boolean = false
+    videoAutoPlay: Boolean = false,
+    gesturesEnabled: Boolean = true,
+    onRequestLandscape: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     // 视频在卡片内原地播放，不跳全屏
@@ -80,8 +83,11 @@ fun SwipeCard(
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val thresholdPx = with(density) { (configuration.screenWidthDp.dp * sensitivity).toPx() }
+    // 横屏状态（含系统物理旋转和横屏播放器）下禁止滑动分类，回到竖屏才恢复
+    val canSwipe = gesturesEnabled && configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     fun decide(): SwipeAction? = when {
+        !canSwipe -> null
         dx <= -thresholdPx && SwipeAction.KEEP in enabledActions -> SwipeAction.KEEP
         dx >= thresholdPx && SwipeAction.TRASH in enabledActions -> SwipeAction.TRASH
         dy >= thresholdPx && SwipeAction.PENDING in enabledActions -> SwipeAction.PENDING
@@ -113,9 +119,10 @@ fun SwipeCard(
                 val px = (dx / thresholdPx).coerceIn(-1f, 1f)
                 alpha = 1f - (px.absoluteValue * 0.25f)
             }
-            .pointerInput(item.id) {
+            .pointerInput(item.id, canSwipe) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
+                        if (!canSwipe) return@detectDragGestures
                         change.consume()
                         // 同步累加，松手时 decide() 能读到实时位置
                         dx += dragAmount.x
@@ -130,7 +137,12 @@ fun SwipeCard(
             .background(Color(0xFF141414))
     ) {
         if (item.isVideo && playing) {
-            VideoPlayer(item, autoPlay = true)
+            VideoPlayer(
+                item = item,
+                autoPlay = true,
+                showLandscapeButton = item.isLandscapeVideo,
+                onRequestLandscape = onRequestLandscape
+            )
         } else {
             AsyncImage(
                 model = if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri,

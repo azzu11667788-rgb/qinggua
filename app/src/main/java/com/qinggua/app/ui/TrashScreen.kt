@@ -44,6 +44,7 @@ fun TrashScreen(vm: AppViewModel) {
     var confirmDelete by remember { mutableStateOf(false) }
     var pendingTargets by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var viewingIndex by remember { mutableStateOf<Int?>(null) }
+    var landscapeItem by remember { mutableStateOf<MediaItem?>(null) }
 
     val deleteLauncher: ActivityResultLauncher<IntentSenderRequest> =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -130,7 +131,16 @@ fun TrashScreen(vm: AppViewModel) {
             items = items,
             initialIndex = idx,
             videoAutoPlay = settings.videoAutoPlay,
-            onClose = { viewingIndex = null }
+            onClose = { viewingIndex = null },
+            onRequestLandscape = { landscapeItem = it }
+        )
+    }
+
+    landscapeItem?.let { item ->
+        LandscapeVideoPlayer(
+            item = item,
+            autoPlay = settings.videoAutoPlay,
+            onClose = { landscapeItem = null }
         )
     }
 

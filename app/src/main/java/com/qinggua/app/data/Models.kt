@@ -22,6 +22,14 @@ data class MediaItem(
 ) {
     /** 卡片显示用的时间（毫秒） */
     val timeMs: Long get() = (if (dateTakenSec > 0) dateTakenSec else dateAddedSec) * 1000L
+
+    /** 旋转后的实际宽高（部分手机 orientation=90/270 且宽高未交换） */
+    val displayWidth: Int get() = if (orientation == 90 || orientation == 270) height else width
+    val displayHeight: Int get() = if (orientation == 90 || orientation == 270) width else height
+
+    /** 是否横屏视频（有明确宽高时才判断） */
+    val isLandscapeVideo: Boolean get() =
+        isVideo && displayWidth > 0 && displayHeight > 0 && displayWidth > displayHeight
 }
 
 /** 四个分类桶 */

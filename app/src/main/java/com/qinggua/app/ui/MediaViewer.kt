@@ -1,5 +1,9 @@
 package com.qinggua.app.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.pm.ActivityInfo
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -15,13 +19,14 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Forward
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -36,7 +41,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -49,7 +53,7 @@ import kotlinx.coroutines.delay
 
 /**
  * 全屏查看器：左右滑动切换，图片完整显示，视频可直接播放。
- * 回收箱、主卡片点播放都复用这个组件。
+ * 回收箱看大图复用这个组件。
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -57,7 +61,8 @@ fun MediaViewer(
     items: List<MediaItem>,
     initialIndex: Int = 0,
     videoAutoPlay: Boolean = true,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onRequestLandscape: (MediaItem) -> Unit = {}
 ) {
     if (items.isEmpty()) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -78,7 +83,12 @@ fun MediaViewer(
             key(item.id) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     if (item.isVideo) {
-                        VideoPlayer(item, autoPlay = videoAutoPlay)
+                        VideoPlayer(
+                            item = item,
+                            autoPlay = videoAutoPlay,
+                            showLandscapeButton = item.isLandscapeVideo,
+                            onRequestLandscape = { onRequestLandscape(item) }
+                        )
                     } else {
                         AsyncImage(
                             model = item.uri,
@@ -91,7 +101,7 @@ fun MediaViewer(
             }
         }
 
-        // 顶部：关闭 + 序号（背景半透明，避免点图片直接关闭的误触）
+        // 顶部：关闭 + 序号
         Row(
             modifier = Modifier
                 .align(Alignment.TopStart)
@@ -105,40 +115,30 @@ fun MediaViewer(
             }
             Text("${pagerState.currentPage + 1} / ${items.size}", color = Color.White, fontSize = 14.sp)
         }
-
-        // 底部信息
-        val current = items[pagerState.currentPage.coerceIn(0, items.lastIndex)]
-        val bits = mutableListOf<String>()
-        Format.dateTime(current.timeMs).takeIf { it.isNotBlank() }?.let { bits.add(it) }
-        Format.location(current)?.let { bits.add(it) }
-        bits.add(Format.size(current.sizeBytes))
-        if (current.isVideo && current.durationMs > 0) bits.add(Format.duration(current.durationMs))
-        if (!current.isVideo) {
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .background(Color(0x99000000))
-                    .padding(horizontal = 18.dp, vertical = 14.dp)
-            ) {
-                Text(bits.joinToString(" · "), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                Spacer(Modifier.height(2.dp))
-                Text(current.displayName, color = Color(0xCCFFFFFF), fontSize = 11.sp)
-            }
-        }
     }
 }
 
-/** 应用内视频播放：控件放在视频下方，不遮挡画面，也不用播放器自带的变暗遮罩 */
+/**
+ * 视频播放：画面按原始比例 FIT（比例合适就占满，不合适留黑边），
+ * 控件只保留左下角播放键 + 可拖动进度条，横屏视频可切换横屏模式。
+ */
 @Composable
-fun VideoPlayer(item: MediaItem, autoPlay: Boolean = true) {
+fun VideoPlayer(
+    item: MediaItem,
+    autoPlay: Boolean = true,
+    showLandscapeButton: Boolean = false,
+    landscapeMode: Boolean = false,
+    onRequestLandscape: () -> Unit = {},
+    onExitLandscape: () -> Unit = {}
+) {
     val context = LocalContext.current
     val exoPlayer = rememberExoPlayer(context)
     var playing by remember { mutableStateOf(autoPlay) }
     var position by remember { mutableLongStateOf(0L) }
     var duration by remember { mutableLongStateOf(item.durationMs) }
+    var dragging by remember { mutableStateOf(false) }
 
-    // 注意：autoPlay 不能放进 DisposableEffect 的 key，否则切换设置会释放同一个 player 再复用导致崩溃
+    // autoPlay 不能放进 DisposableEffect 的 key，否则切换设置会释放后复用同一个 player 导致崩溃
     DisposableEffect(exoPlayer, item.id) {
         exoPlayer.setMediaItem(androidx.media3.common.MediaItem.fromUri(item.uri))
         exoPlayer.playWhenReady = autoPlay
@@ -155,9 +155,9 @@ fun VideoPlayer(item: MediaItem, autoPlay: Boolean = true) {
     LaunchedEffect(Unit) {
         while (true) {
             try {
-                position = exoPlayer.currentPosition.coerceAtLeast(0L)
                 val d = exoPlayer.duration
                 if (d > 0) duration = d
+                if (!dragging) position = exoPlayer.currentPosition.coerceAtLeast(0L)
             } catch (e: Exception) {
                 break
             }
@@ -170,8 +170,9 @@ fun VideoPlayer(item: MediaItem, autoPlay: Boolean = true) {
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     player = exoPlayer
-                    // 关掉播放器自带控件：它会在画面中间显示按钮并压暗视频
                     useController = false
+                    // FIT：原始比例与区域一致时铺满，不一致时留黑边，不拉伸、不裁剪
+                    setResizeMode(PlayerView.RESIZE_MODE_FIT)
                     setBackgroundColor(android.graphics.Color.BLACK)
                 }
             },
@@ -181,36 +182,91 @@ fun VideoPlayer(item: MediaItem, autoPlay: Boolean = true) {
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xEE000000))
-                .padding(horizontal = 8.dp, vertical = 6.dp),
+                .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = { exoPlayer.seekTo((exoPlayer.currentPosition - 5000L).coerceAtLeast(0L)) }) {
-                Icon(Icons.Rounded.Replay, "后退5秒", tint = Color.White)
-            }
-            IconButton(onClick = {
-                if (exoPlayer.isPlaying) {
-                    exoPlayer.pause()
-                    playing = false
-                } else {
-                    exoPlayer.play()
-                    playing = true
-                }
-            }) {
+            IconButton(
+                onClick = {
+                    if (exoPlayer.isPlaying) {
+                        exoPlayer.pause()
+                        playing = false
+                    } else {
+                        exoPlayer.play()
+                        playing = true
+                    }
+                },
+                modifier = Modifier.size(40.dp)
+            ) {
                 Icon(
                     if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     "播放或暂停",
-                    tint = Color.White
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
                 )
             }
-            IconButton(onClick = { exoPlayer.seekTo((exoPlayer.currentPosition + 5000L).coerceAtMost(duration)) }) {
-                Icon(Icons.Rounded.Forward, "快进5秒", tint = Color.White)
+            Text(Format.duration(position), color = Color(0xDDFFFFFF), fontSize = 11.sp)
+            val max = duration.coerceAtLeast(1L)
+            Slider(
+                value = position.coerceIn(0L, max).toFloat(),
+                valueRange = 0f..max.toFloat(),
+                onValueChange = { v ->
+                    dragging = true
+                    val target = v.toLong().coerceIn(0L, max)
+                    position = target
+                    exoPlayer.seekTo(target)
+                },
+                onValueChangeFinished = { dragging = false },
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color(0xFF4CAF50),
+                    inactiveTrackColor = Color(0x66FFFFFF)
+                ),
+                modifier = Modifier.weight(1f).height(28.dp).padding(horizontal = 2.dp)
+            )
+            Text(Format.duration(duration), color = Color(0xDDFFFFFF), fontSize = 11.sp)
+            if (landscapeMode) {
+                TextButton(onClick = onExitLandscape) { Text("竖屏", color = Color.White, fontSize = 12.sp) }
+            } else if (showLandscapeButton) {
+                TextButton(onClick = onRequestLandscape) { Text("横屏", color = Color.White, fontSize = 12.sp) }
             }
-            Spacer(Modifier.weight(1f))
-            Text("${Format.duration(position)} / ${Format.duration(duration)}", color = Color.White, fontSize = 12.sp)
         }
     }
 }
 
+/** 可选的横屏播放：锁定横屏；退出时恢复原来的屏幕方向 */
+@Composable
+fun LandscapeVideoPlayer(
+    item: MediaItem,
+    autoPlay: Boolean = true,
+    onClose: () -> Unit
+) {
+    val context = LocalContext.current
+    val activity = context.findActivity()
+    DisposableEffect(activity) {
+        if (activity != null) {
+            val original = activity.requestedOrientation
+            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            onDispose { activity.requestedOrientation = original }
+        } else {
+            onDispose { }
+        }
+    }
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        VideoPlayer(
+            item = item,
+            autoPlay = autoPlay,
+            landscapeMode = true,
+            onExitLandscape = onClose
+        )
+    }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
 @Composable
 private fun rememberExoPlayer(context: android.content.Context): ExoPlayer =
-    androidx.compose.runtime.remember { ExoPlayer.Builder(context).build() }
+    remember { ExoPlayer.Builder(context).build() }
