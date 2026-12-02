@@ -142,7 +142,8 @@ class StateStore(context: Context) {
             undoLimit = o.optInt("undoLimit", 20).coerceIn(1, 100),
             trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true,
             videoAutoPlay = if (o.has("autoplay")) o.getBoolean("autoplay") else true,
-            themeMode = o.optInt("theme", 0).coerceIn(0, 2)
+            themeMode = o.optInt("theme", 0).coerceIn(0, 2),
+            handbookSeen = o.optBoolean("handbook", false)
         )
     } catch (e: Exception) { Settings() }
 
@@ -154,6 +155,7 @@ class StateStore(context: Context) {
         o.put("confirm", s.trashConfirm)
         o.put("autoplay", s.videoAutoPlay)
         o.put("theme", s.themeMode)
+        o.put("handbook", s.handbookSeen)
         prefs.edit().putString(K_SETTINGS, o.toString()).apply()
     }
 }

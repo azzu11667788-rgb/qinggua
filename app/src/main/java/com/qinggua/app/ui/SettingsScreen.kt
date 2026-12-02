@@ -104,6 +104,22 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(20.dp))
+            SettingsCard {
+                Text(
+                    "重新学习手势",
+                    color = C.Info, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            vm.updateSettings { it.copy(handbookSeen = false) }
+                            vm.requestHandbook()
+                            onBack()
+                        }
+                        .padding(vertical = 14.dp)
+                )
+            }
+
+            Spacer(Modifier.height(20.dp))
             Text(
                 "所有整理记录只保存在这台手机上，不上传、不登录。",
                 color = C.Ink3, fontSize = 12.sp,

@@ -39,6 +39,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _toast = MutableStateFlow<String?>(null)
     val toast: StateFlow<String?> = _toast.asStateFlow()
 
+    private val _handbookRequest = MutableStateFlow(0)
+    val handbookRequest: StateFlow<Int> = _handbookRequest.asStateFlow()
+
+    /** 请求显示手势教学（首次自动 / 手动"手势说明" / 设置里"重新学习"） */
+    fun requestHandbook() {
+        _handbookRequest.value += 1
+    }
+
     /** 加载媒体（权限已授予时调用） */
     fun reload(includeImages: Boolean = true, includeVideos: Boolean = true) {
         _loading.value = true

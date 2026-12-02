@@ -56,6 +56,7 @@ import com.qinggua.app.data.AppViewModel
 import com.qinggua.app.data.Lane
 import com.qinggua.app.ui.C
 import com.qinggua.app.ui.FilterScreen
+import com.qinggua.app.ui.HandbookOverlay
 import com.qinggua.app.ui.KeptScreen
 import com.qinggua.app.ui.LockScreen
 import com.qinggua.app.ui.PendingScreen
@@ -196,11 +197,26 @@ class MainActivity : FragmentActivity() {
         var showPending by remember { mutableStateOf(false) }
         val snackbar = remember { SnackbarHostState() }
         val toast by vm.toast.collectAsState()
+        val settings by vm.settings.collectAsState()
+        val handbookReq by vm.handbookRequest.collectAsState()
+        var showHandbook by remember { mutableStateOf(!settings.handbookSeen) }
+
+        // 手动请求教学（手势说明 / 设置里重新学习）时显示
+        androidx.compose.runtime.LaunchedEffect(handbookReq) {
+            if (handbookReq > 0) showHandbook = true
+        }
 
         androidx.compose.runtime.LaunchedEffect(toast) {
             toast?.let {
                 snackbar.showSnackbar(it)
                 vm.clearToast()
+            }
+        }
+
+        fun dismissHandbook() {
+            showHandbook = false
+            if (!settings.handbookSeen) {
+                vm.updateSettings { it.copy(handbookSeen = true) }
             }
         }
 
@@ -231,6 +247,9 @@ class MainActivity : FragmentActivity() {
                 }
                 if (showPending) {
                     PendingScreen(vm, onBack = { showPending = false })
+                }
+                if (showHandbook) {
+                    HandbookOverlay(onDismiss = { dismissHandbook() })
                 }
             }
         }
