@@ -163,9 +163,9 @@ fun CarouselSession(
                         dragX += amount.x
                         dragY += amount.y
                         if (abs(dragX) > abs(dragY)) {
-                            page.tryEmit((-dragX / cardStep).coerceIn(-1.2f, 1.2f))
+                            page.value = (-dragX / cardStep).coerceIn(-1.2f, 1.2f)
                         } else {
-                            vert.tryEmit(dragY.coerceIn(-cardStep * 1.4f, cardStep * 1.4f))
+                            vert.value = dragY.coerceIn(-cardStep * 1.4f, cardStep * 1.4f)
                         }
                     },
                     onDragEnd = {
