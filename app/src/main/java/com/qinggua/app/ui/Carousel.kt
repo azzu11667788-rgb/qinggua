@@ -180,14 +180,14 @@ fun CarouselSession(
                             when {
                                 abs(dragX) > abs(dragY) && dragX < -threshold -> {
                                     busy = true
-                                    page.animateTo(1f, tween(260)) { pageVal = it }
+                                    page.animateTo(1f, tween(260)) { pageVal = value }
                                     advance(SwipeAction.KEEP)
                                     page.snapTo(0f); pageVal = 0f
                                     busy = false
                                 }
                                 abs(dragX) > abs(dragY) && dragX > threshold -> {
                                     busy = true
-                                    page.animateTo(-1f, tween(260)) { pageVal = it }
+                                    page.animateTo(-1f, tween(260)) { pageVal = value }
                                     goBack()
                                     page.snapTo(0f); pageVal = 0f
                                     busy = false
@@ -203,14 +203,14 @@ fun CarouselSession(
                                 }
                                 abs(dragY) > abs(dragX) && dragY > threshold -> {
                                     busy = true
-                                    vert.animateTo(cardStep * 1.3f, tween(260)) { vertVal = it }
+                                    vert.animateTo(cardStep * 1.3f, tween(260)) { vertVal = value }
                                     advance(SwipeAction.PENDING)
                                     vert.snapTo(0f); vertVal = 0f
                                     busy = false
                                 }
                                 else -> {
-                                    page.animateTo(0f, tween(220)) { pageVal = it }
-                                    vert.animateTo(0f, tween(220)) { vertVal = it }
+                                    page.animateTo(0f, tween(220)) { pageVal = value }
+                                    vert.animateTo(0f, tween(220)) { vertVal = value }
                                 }
                             }
                             dragX = 0f; dragY = 0f
@@ -218,8 +218,8 @@ fun CarouselSession(
                     },
                     onDragCancel = {
                         scope.launch {
-                            page.animateTo(0f, tween(200)) { pageVal = it }
-                            vert.animateTo(0f, tween(200)) { vertVal = it }
+                            page.animateTo(0f, tween(200)) { pageVal = value }
+                            vert.animateTo(0f, tween(200)) { vertVal = value }
                             dragX = 0f; dragY = 0f
                         }
                     }
