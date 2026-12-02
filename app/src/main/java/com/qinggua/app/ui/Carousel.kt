@@ -2,7 +2,6 @@ package com.qinggua.app.ui
 
 import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -121,6 +120,9 @@ fun CarouselSession(
 
     val page = remember { Animatable(0f) }
     val vert = remember { Animatable(0f) }
+    // 绘制真值：拖动时直接写（零重组，graphicsLayer 绘制阶段读取），动画时由 lambda 回写
+    var pageVal by remember { mutableFloatStateOf(0f) }
+    var vertVal by remember { mutableFloatStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
     var flying by remember { mutableStateOf(false) }
     var dragX by remember { mutableFloatStateOf(0f) }
@@ -163,36 +165,36 @@ fun CarouselSession(
                         dragX += amount.x
                         dragY += amount.y
                         if (abs(dragX) > abs(dragY)) {
-                            page.value = (-dragX / cardStep).coerceIn(-1.2f, 1.2f)
+                            pageVal = (-dragX / cardStep).coerceIn(-1.2f, 1.2f)
                         } else {
-                            vert.value = dragY.coerceIn(-cardStep * 1.4f, cardStep * 1.4f)
+                            vertVal = dragY.coerceIn(-cardStep * 1.4f, cardStep * 1.4f)
                         }
                     },
                     onDragEnd = {
                         scope.launch {
                             if (!canSwipe || busy || flying) {
                                 dragX = 0f; dragY = 0f
-                                page.snapTo(0f); vert.snapTo(0f)
+                                page.snapTo(0f); pageVal = 0f; vert.snapTo(0f); vertVal = 0f
                                 return@launch
                             }
                             when {
                                 abs(dragX) > abs(dragY) && dragX < -threshold -> {
                                     busy = true
-                                    page.animateTo(1f, tween(260))
+                                    page.animateTo(1f, tween(260)) { pageVal = it }
                                     advance(SwipeAction.KEEP)
-                                    page.snapTo(0f)
+                                    page.snapTo(0f); pageVal = 0f
                                     busy = false
                                 }
                                 abs(dragX) > abs(dragY) && dragX > threshold -> {
                                     busy = true
-                                    page.animateTo(-1f, tween(260))
+                                    page.animateTo(-1f, tween(260)) { pageVal = it }
                                     goBack()
-                                    page.snapTo(0f)
+                                    page.snapTo(0f); pageVal = 0f
                                     busy = false
                                 }
                                 abs(dragY) > abs(dragX) && dragY < -threshold -> {
                                     busy = true
-                                    vert.snapTo(0f)
+                                    vert.snapTo(0f); vertVal = 0f
                                     flying = true
                                     delay(900)
                                     advance(SwipeAction.TRASH)
@@ -201,14 +203,14 @@ fun CarouselSession(
                                 }
                                 abs(dragY) > abs(dragX) && dragY > threshold -> {
                                     busy = true
-                                    vert.animateTo(cardStep * 1.3f, tween(260))
+                                    vert.animateTo(cardStep * 1.3f, tween(260)) { vertVal = it }
                                     advance(SwipeAction.PENDING)
-                                    vert.snapTo(0f)
+                                    vert.snapTo(0f); vertVal = 0f
                                     busy = false
                                 }
                                 else -> {
-                                    page.animateTo(0f, tween(220))
-                                    vert.animateTo(0f, tween(220))
+                                    page.animateTo(0f, tween(220)) { pageVal = it }
+                                    vert.animateTo(0f, tween(220)) { vertVal = it }
                                 }
                             }
                             dragX = 0f; dragY = 0f
@@ -216,7 +218,8 @@ fun CarouselSession(
                     },
                     onDragCancel = {
                         scope.launch {
-                            page.animateTo(0f, tween(200)); vert.animateTo(0f, tween(200))
+                            page.animateTo(0f, tween(200)) { pageVal = it }
+                            vert.animateTo(0f, tween(200)) { vertVal = it }
                             dragX = 0f; dragY = 0f
                         }
                     }
@@ -231,7 +234,7 @@ fun CarouselSession(
         prev?.let { item ->
             key("p_${item.id}") {
                 CarouselCard(
-                    item = item, slot = -1, page = page, vert = vert, cardStepPx = cardStep,
+                    item = item, slot = -1, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
                     isCenter = false, hidden = false,
                     videoAutoPlay = false, onRequestLandscape = {}
                 )
@@ -240,7 +243,7 @@ fun CarouselSession(
         next?.let { item ->
             key("n_${item.id}") {
                 CarouselCard(
-                    item = item, slot = 1, page = page, vert = vert, cardStepPx = cardStep,
+                    item = item, slot = 1, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
                     isCenter = false, hidden = false,
                     videoAutoPlay = false, onRequestLandscape = {}
                 )
@@ -248,7 +251,7 @@ fun CarouselSession(
         }
         key("c_${cur.id}") {
             CarouselCard(
-                item = cur, slot = 0, page = page, vert = vert, cardStepPx = cardStep,
+                item = cur, slot = 0, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
                 isCenter = true, hidden = flying,
                 videoAutoPlay = videoAutoPlay, onRequestLandscape = { onRequestLandscape(cur) }
             )
@@ -262,8 +265,8 @@ fun CarouselSession(
 private fun CarouselCard(
     item: MediaItem,
     slot: Int,
-    page: Animatable<Float, AnimationVector1D>,
-    vert: Animatable<Float, AnimationVector1D>,
+    pageProvider: () -> Float,
+    vertProvider: () -> Float,
     cardStepPx: Float,
     isCenter: Boolean,
     hidden: Boolean,
@@ -286,14 +289,14 @@ private fun CarouselCard(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                val p = page.value
+                val p = pageProvider()
                 val baseX = when (slot) {
                     0 -> -p
                     1 -> 1f - p
                     else -> -1f - p
                 }
                 translationX = baseX * cardStepPx
-                translationY = if (slot == 0) vert.value else 0f
+                translationY = if (slot == 0) vertProvider() else 0f
                 val dist = abs(baseX).coerceAtMost(1.3f)
                 val s = 1f - dist * 0.20f
                 scaleX = s
