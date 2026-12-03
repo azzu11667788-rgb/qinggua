@@ -143,7 +143,8 @@ class StateStore(context: Context) {
             trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true,
             videoAutoPlay = if (o.has("autoplay")) o.getBoolean("autoplay") else true,
             themeMode = o.optInt("theme", 0).coerceIn(0, 2),
-            handbookSeen = o.optBoolean("handbook", false)
+            handbookSeen = o.optBoolean("handbook", false),
+            rocketId = o.optString("rocket", "builtin_goldflux")
         )
     } catch (e: Exception) { Settings() }
 
@@ -156,6 +157,7 @@ class StateStore(context: Context) {
         o.put("autoplay", s.videoAutoPlay)
         o.put("theme", s.themeMode)
         o.put("handbook", s.handbookSeen)
+        o.put("rocket", s.rocketId)
         prefs.edit().putString(K_SETTINGS, o.toString()).apply()
     }
 }

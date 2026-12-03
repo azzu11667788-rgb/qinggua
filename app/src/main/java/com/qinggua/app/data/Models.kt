@@ -85,5 +85,6 @@ data class Settings(
     val trashConfirm: Boolean = true,
     val videoAutoPlay: Boolean = true,
     val themeMode: Int = 0,  // 0=跟随系统 1=浅色 2=夜间
-    val handbookSeen: Boolean = false  // 是否看过手势教学
+    val handbookSeen: Boolean = false,  // 是否看过手势教学
+    val rocketId: String = "builtin_goldflux"  // 删除时飞出的火箭素材 id
 )

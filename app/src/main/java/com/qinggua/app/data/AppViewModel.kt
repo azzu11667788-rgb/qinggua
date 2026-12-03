@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private val store = StateStore(app)
+    val assets = AssetCatalog(app)
 
     private val _all = MutableStateFlow<List<MediaItem>>(emptyList())
     val all: StateFlow<List<MediaItem>> = _all.asStateFlow()
@@ -45,6 +46,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     /** 请求显示手势教学（首次自动 / 手动"手势说明" / 设置里"重新学习"） */
     fun requestHandbook() {
         _handbookRequest.value += 1
+    }
+
+    /** 拉取远端素材清单（火箭/特效/皮肤），失败静默 */
+    fun refreshAssets() {
+        viewModelScope.launch {
+            assets.refresh()
+            assets.lastMessage.value?.let { notify(it) }
+            assets.clearMessage()
+        }
     }
 
     /** 加载媒体（权限已授予时调用） */

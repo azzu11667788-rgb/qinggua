@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -27,9 +28,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
 import com.qinggua.app.data.AppViewModel
 
 /** 灵敏度档位：高最灵敏（默认），中比旧版中更灵敏，低等于旧版中 */
@@ -104,6 +107,31 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(20.dp))
+            // 删除火箭选择：内置 + 以后从远端清单下载的都在这里
+            SettingsCard {
+                RocketPicker(vm, s.rocketId) { id ->
+                    vm.updateSettings { it.copy(rocketId = id) }
+                }
+                Divider()
+                val version by vm.assets.catalogVersion.collectAsState()
+                val effects by vm.assets.effectCount.collectAsState()
+                val skins by vm.assets.skinCount.collectAsState()
+                Text(
+                    "素材库版本 ${if (version > 0) "v$version" else "内置"} · 特效 $effects · 皮肤 $skins",
+                    color = C.Ink3, fontSize = 11.sp,
+                    modifier = Modifier.padding(vertical = 8.dp)
+                )
+                Text(
+                    "检查新素材",
+                    color = C.Info, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { vm.refreshAssets() }
+                        .padding(vertical = 12.dp)
+                )
+            }
+
+            Spacer(Modifier.height(20.dp))
             SettingsCard {
                 Text(
                     "重新学习手势",
@@ -121,7 +149,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
             Text(
-                "所有整理记录只保存在这台手机上，不上传、不登录。",
+                "所有整理记录只保存在这台手机上，不上传、不登录。素材更新只做单向下载。",
                 color = C.Ink3, fontSize = 12.sp,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
@@ -192,6 +220,49 @@ private fun ChoiceRow(
                 }
                 Spacer(Modifier.width(8.dp))
             }
+        }
+    }
+}
+
+@Composable
+private fun RocketPicker(vm: AppViewModel, selectedId: String, onPick: (String) -> Unit) {
+    val rockets by vm.assets.rockets.collectAsState()
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+        Text("删除火箭", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(4.dp))
+        Text("上滑删除时飞出的样式，可随时切换", color = C.Ink3, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        rockets.forEach { rocket ->
+            val active = rocket.id == selectedId
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) C.KeepBg else C.Page)
+                    .clickable { onPick(rocket.id) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AsyncImage(
+                    model = rocket.model,
+                    contentDescription = rocket.name,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.size(46.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(rocket.name, color = if (active) C.Keep else C.Ink, fontSize = 14.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium)
+                    Text(
+                        if (rocket.builtin) "内置" else "已下载",
+                        color = C.Ink3, fontSize = 10.sp
+                    )
+                }
+                if (active) {
+                    Text("✓", color = C.Keep, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

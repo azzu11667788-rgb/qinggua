@@ -2,21 +2,19 @@ package com.qinggua.app.ui
 
 import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -36,10 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -47,7 +42,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -58,7 +52,6 @@ import com.qinggua.app.data.MediaItem
 import com.qinggua.app.data.SwipeAction
 import com.qinggua.app.util.Format
 import com.qinggua.app.util.ThumbnailCache
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
@@ -76,6 +69,7 @@ fun CarouselSession(
     lane: Lane,
     sensitivity: Float,
     videoAutoPlay: Boolean,
+    rocketModel: Any,
     onRequestLandscape: (MediaItem) -> Unit,
     banner: @Composable () -> Unit
 ) {
@@ -124,9 +118,13 @@ fun CarouselSession(
     var pageVal by remember { mutableFloatStateOf(0f) }
     var vertVal by remember { mutableFloatStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
-    var flying by remember { mutableStateOf(false) }
+    var flying by remember { mutableStateOf(false) }   // 删除：飞出的那张卡 + 火箭
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
+    // 删除动画进度：0→1 同时驱动旧卡飞出和火箭飞出；下一张并行滑入
+    val flight = remember { Animatable(0f) }
+    var flightVal by remember { mutableFloatStateOf(0f) }
+    val flightPx = with(density) { configuration.screenHeightDp.dp.toPx() * 1.25f }
 
     val canSwipe = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
@@ -180,37 +178,43 @@ fun CarouselSession(
                             when {
                                 abs(dragX) > abs(dragY) && dragX < -threshold -> {
                                     busy = true
-                                    page.animateTo(1f, tween(260)) { pageVal = value }
+                                    page.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) { pageVal = value }
                                     advance(SwipeAction.KEEP)
                                     page.snapTo(0f); pageVal = 0f
                                     busy = false
                                 }
                                 abs(dragX) > abs(dragY) && dragX > threshold -> {
                                     busy = true
-                                    page.animateTo(-1f, tween(260)) { pageVal = value }
+                                    page.animateTo(-1f, tween(320, easing = FastOutSlowInEasing)) { pageVal = value }
                                     goBack()
                                     page.snapTo(0f); pageVal = 0f
                                     busy = false
                                 }
                                 abs(dragY) > abs(dragX) && dragY < -threshold -> {
+                                    // 删除：旧卡 + 火箭飞出，同时下一张滑入，最后才提交状态
                                     busy = true
-                                    vert.snapTo(0f); vertVal = 0f
                                     flying = true
-                                    delay(900)
+                                    val flightJob = launch {
+                                        flight.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) { flightVal = value }
+                                    }
+                                    page.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) { pageVal = value }
+                                    flightJob.join()
                                     advance(SwipeAction.TRASH)
+                                    page.snapTo(0f); pageVal = 0f
+                                    flight.snapTo(0f); flightVal = 0f
                                     flying = false
                                     busy = false
                                 }
                                 abs(dragY) > abs(dragX) && dragY > threshold -> {
                                     busy = true
-                                    vert.animateTo(cardStep * 1.3f, tween(260)) { vertVal = value }
+                                    vert.animateTo(cardStep * 1.3f, tween(280, easing = FastOutSlowInEasing)) { vertVal = value }
                                     advance(SwipeAction.PENDING)
                                     vert.snapTo(0f); vertVal = 0f
                                     busy = false
                                 }
                                 else -> {
-                                    page.animateTo(0f, tween(220)) { pageVal = value }
-                                    vert.animateTo(0f, tween(220)) { vertVal = value }
+                                    page.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) { pageVal = value }
+                                    vert.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) { vertVal = value }
                                 }
                             }
                             dragX = 0f; dragY = 0f
@@ -235,7 +239,7 @@ fun CarouselSession(
             key("p_${item.id}") {
                 CarouselCard(
                     item = item, slot = -1, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
-                    isCenter = false, hidden = false,
+                    isCenter = false,
                     videoAutoPlay = false, onRequestLandscape = {}
                 )
             }
@@ -244,7 +248,7 @@ fun CarouselSession(
             key("n_${item.id}") {
                 CarouselCard(
                     item = item, slot = 1, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
-                    isCenter = false, hidden = false,
+                    isCenter = false,
                     videoAutoPlay = false, onRequestLandscape = {}
                 )
             }
@@ -252,12 +256,13 @@ fun CarouselSession(
         key("c_${cur.id}") {
             CarouselCard(
                 item = cur, slot = 0, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
-                isCenter = true, hidden = flying,
+                isCenter = true,
+                flightProvider = { flightVal }, flightDistancePx = flightPx,
                 videoAutoPlay = videoAutoPlay, onRequestLandscape = { onRequestLandscape(cur) }
             )
         }
 
-        if (flying) RocketFly(modifier = Modifier.fillMaxSize())
+        if (flying) RocketFly(model = rocketModel, progressProvider = { flightVal }, flightPx = flightPx, modifier = Modifier.fillMaxSize())
     }
 }
 
@@ -269,9 +274,10 @@ private fun CarouselCard(
     vertProvider: () -> Float,
     cardStepPx: Float,
     isCenter: Boolean,
-    hidden: Boolean,
     videoAutoPlay: Boolean,
-    onRequestLandscape: () -> Unit
+    onRequestLandscape: () -> Unit,
+    flightProvider: () -> Float = { 0f },
+    flightDistancePx: Float = 0f
 ) {
     val context = LocalContext.current
     val thumbVersion by ThumbnailCache.version.collectAsState()
@@ -290,18 +296,21 @@ private fun CarouselCard(
             .fillMaxSize()
             .graphicsLayer {
                 val p = pageProvider()
+                val f = flightProvider()
                 val baseX = when (slot) {
                     0 -> -p
                     1 -> 1f - p
                     else -> -1f - p
                 }
                 translationX = baseX * cardStepPx
-                translationY = if (slot == 0) vertProvider() else 0f
+                // 删除时中间卡随火箭一起上飞并淡出
+                val flightY = if (isCenter) -f * flightDistancePx else 0f
+                translationY = if (slot == 0) vertProvider() + flightY else 0f
                 val dist = abs(baseX).coerceAtMost(1.3f)
-                val s = 1f - dist * 0.20f
+                val s = (1f - dist * 0.20f) * (1f - f * 0.12f)
                 scaleX = s
                 scaleY = s
-                alpha = if (hidden) 0f else (1f - dist * 0.32f)
+                alpha = (1f - dist * 0.32f) * (1f - f)
             },
         contentAlignment = Alignment.Center
     ) {
@@ -388,91 +397,34 @@ private fun CarouselEmpty(onFilter: () -> Unit) {
     }
 }
 
-/** 金色火箭："发财"字样，笔直上升飞出屏幕 */
+/** 删除火箭：从可选素材目录加载，随删除进度飞出 */
 @Composable
-fun RocketFly(modifier: Modifier = Modifier) {
-    val rise = remember { Animatable(0f) }
-    val fade = remember { Animatable(1f) }
-    LaunchedEffect(Unit) {
-        launch { rise.animateTo(-1400f, tween(900)) }
-        launch { fade.animateTo(0f, tween(900)) }
-    }
+fun RocketFly(
+    model: Any,
+    progressProvider: () -> Float,
+    flightPx: Float,
+    modifier: Modifier = Modifier
+) {
     Box(
-        modifier = modifier.graphicsLayer {
-            translationY = rise.value
-            alpha = fade.value
-        },
+        modifier = modifier
+            .graphicsLayer {
+                val p = progressProvider()
+                // 斜向右上飞出：与火箭图片 45° 朝向一致
+                translationX = p * flightPx * 0.42f
+                translationY = -p * flightPx
+                alpha = (1f - p).coerceAtLeast(0f)
+                val s = 0.85f + p * 0.35f
+                scaleX = s
+                scaleY = s
+                rotationZ = -8f * p
+            },
         contentAlignment = Alignment.Center
     ) {
-        Box(modifier = Modifier.size(96.dp, 168.dp)) {
-            // 尾焰
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .offset(y = 6.dp)
-                    .size(30.dp, 46.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFFFF8A1F))
-            )
-            // 机翼（在机身下层，左右各一）
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = 20.dp)
-                    .size(112.dp, 44.dp)
-                    .drawBehind { drawRocketWings() }
-            )
-            // 机身（金色）
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = (-16).dp)
-                    .size(72.dp, 104.dp)
-                    .clip(RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp, bottomStart = 12.dp, bottomEnd = 12.dp))
-                    .background(Color(0xFFEF9F27))
-            )
-            // 舷窗 + 发财
-            Box(
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = (-40).dp)
-                    .size(30.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(Color(0xFFFAEEDA)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text("¥", color = Color(0xFF854F0B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-            Text(
-                "发财",
-                color = Color(0xFF412402),
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = 2.dp)
-                    .fillMaxWidth()
-            )
-        }
+        AsyncImage(
+            model = model,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.size(190.dp)
+        )
     }
-}
-
-private fun DrawScope.drawRocketWings() {
-    val w = size.width
-    val h = size.height
-    val wing = Path().apply {
-        moveTo(w * 0.38f, 0f)
-        lineTo(0f, h)
-        lineTo(w * 0.38f, h * 0.78f)
-        close()
-    }
-    val wing2 = Path().apply {
-        moveTo(w * 0.62f, 0f)
-        lineTo(w, h)
-        lineTo(w * 0.62f, h * 0.78f)
-        close()
-    }
-    drawPath(wing, Color(0xFFBA7517))
-    drawPath(wing2, Color(0xFFBA7517))
 }

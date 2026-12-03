@@ -46,12 +46,14 @@ fun SwipeScreen(
 ) {
     val settings by vm.settings.collectAsState()
     var landscapeItem by remember { mutableStateOf<MediaItem?>(null) }
+    val rocketModel = remember(settings.rocketId) { vm.assets.rocketById(settings.rocketId).model }
 
     CarouselSession(
         vm = vm,
         lane = lane,
         sensitivity = settings.gestureSensitivity,
         videoAutoPlay = settings.videoAutoPlay,
+        rocketModel = rocketModel,
         onRequestLandscape = { landscapeItem = it },
         banner = { SwipeBanner(vm, lane, onLaneChange, onOpenFilter) }
     )
