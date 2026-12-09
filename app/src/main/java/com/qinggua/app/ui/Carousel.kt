@@ -50,6 +50,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -604,13 +605,15 @@ fun GoldShardBurst(
         shards.forEach { sh ->
             val px = cx + cos(sh.angle) * sh.speed * t
             val py = cy + sin(sh.angle) * sh.speed * t + 260f * t * t   // 重力下坠
-            // 关键修复：绕碎片自身中心旋转，避免绕屏幕原点把碎片甩飞
-            rotate(degrees = sh.spin * t, pivotX = px, pivotY = py) {
-                drawRect(
-                    color = sh.color,
-                    topLeft = Offset(px - sh.size / 2f, py - sh.size / 2f),
-                    size = Size(sh.size, sh.size * 0.62f)
-                )
+            // 关键修复：先平移到碎片中心，再绕局部原点自转，避免绕屏幕原点把碎片甩飞
+            translate(left = px, top = py) {
+                rotate(degrees = sh.spin * t) {
+                    drawRect(
+                        color = sh.color,
+                        topLeft = Offset(-sh.size / 2f, -sh.size / 2f),
+                        size = Size(sh.size, sh.size * 0.62f)
+                    )
+                }
             }
         }
     }
