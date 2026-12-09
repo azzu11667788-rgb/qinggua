@@ -524,10 +524,13 @@ private fun FlyingOverlay(
                         scaleY = 1f - f * 0.14f
                         translationY = -centerLiftPx
                     }
-                    else -> { // 火箭升空：卡片随火箭上飞淡出
-                        val a = f * f * f
-                        translationY = -a * 1300f - centerLiftPx
-                        alpha = (1f - f).coerceIn(0f, 1f)
+                    else -> { // 火箭升空：图片原地缩小化身为火箭，不跟着一起飞
+                        val shrink = (f / 0.38f).coerceIn(0f, 1f)
+                        val s = 1f - shrink * 0.94f
+                        scaleX = s
+                        scaleY = s
+                        alpha = (1f - shrink).coerceIn(0f, 1f)
+                        translationY = -centerLiftPx
                     }
                 }
             },
@@ -604,15 +607,23 @@ fun RocketFly(
     Box(
         modifier = modifier.graphicsLayer {
             val p = progressProvider().coerceIn(0f, 1f)
-            val launch = ((p - 0.16f) / 0.84f).coerceIn(0f, 1f)
+            // 火箭从图片缩小到最小的时刻接棒起飞：0~0.24 图片缩小，火箭原地待命
+            val launch = ((p - 0.24f) / 0.76f).coerceIn(0f, 1f)
             val accel = launch * launch * launch
             translationX = 0f
             translationY = -accel * flightPx - centerLiftPx
-            val pop = if (p < 0.16f) 0.6f + (p / 0.16f) * 0.4f else 1f
+            // 火箭从很小放大到正常，正好接住缩小的图片，形成"图片变成火箭"
+            val pop = if (p < 0.24f) 0.28f + (p / 0.24f) * 0.72f else 1f
             val s = pop * (0.95f + accel * 0.16f)
             scaleX = s
             scaleY = s
-            alpha = if (p > 0.86f) ((1f - p) / 0.14f).coerceIn(0f, 1f) else 1f
+            // 图片缩小阶段火箭隐藏，缩到最小时淡入接棒，末尾飞出淡出
+            alpha = when {
+                p < 0.16f -> 0f
+                p < 0.24f -> (p - 0.16f) / 0.08f
+                p > 0.86f -> ((1f - p) / 0.14f).coerceIn(0f, 1f)
+                else -> 1f
+            }
             rotationZ = 0f
         },
         contentAlignment = Alignment.Center
@@ -728,36 +739,84 @@ fun GoldShardBurst(
     }
 }
 
-/** 功德+1：从卡片上方飘出，多次删除各自独立叠加 */
+/** 功德+1：文字缩小版从卡片上方飘出，同时金色气泡如抖音点赞般连续上浮 */
 @Composable
 private fun MeritPopup(offsetDp: Float, onDone: () -> Unit) {
     val progress = remember { Animatable(0f) }
     var p by remember { mutableFloatStateOf(0f) }
+    val life = 900
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(625, easing = LinearEasing)) { p = value }
+        progress.animateTo(1f, tween(life, easing = LinearEasing)) { p = value }
         onDone()
     }
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                translationY = -p * 110f
-                val grow = (p / 0.22f).coerceAtMost(1f)
-                scaleX = 0.82f + grow * 0.18f
-                scaleY = 0.82f + grow * 0.18f
-                alpha = if (p < 0.12f) p / 0.12f else ((1f - p) / 0.88f).coerceIn(0f, 1f)
-            },
-        contentAlignment = Alignment.TopCenter
-    ) {
-        Text(
-            text = "功德 +1",
-            color = Color(0xFFFFD54F),
-            fontSize = 34.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.offset(y = 168.dp + offsetDp.dp)
-        )
+
+    // 一批金色气泡：各自延迟冒出、横向摆动、上浮渐隐，模拟点赞连击
+    val bubbles = remember(offsetDp) {
+        val rnd = Random((offsetDp * 1000f).toLong() xor 0x5F3A7L)
+        List(18) {
+            MeritBubble(
+                delay = rnd.nextFloat() * 0.42f,          // 错峰冒出形成连续感
+                xFrac = 0.20f + rnd.nextFloat() * 0.60f,  // 屏幕横向分布
+                size = 7f + rnd.nextFloat() * 15f,        // 大小不一
+                sway = (rnd.nextFloat() - 0.5f) * 80f,    // 左右摆动幅度
+                phase = rnd.nextFloat() * 6.28f,
+                tint = if (rnd.nextFloat() > 0.5f) Color(0xFFFFD54F) else Color(0xFFFFF3B0)
+            )
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        // 气泡层：从屏幕底部连续上浮
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val h = size.height
+            val w = size.width
+            bubbles.forEach { b ->
+                val bp = ((p - b.delay) / (1f - b.delay)).coerceIn(0f, 1f)
+                if (bp <= 0f) return@forEach
+                val rise = h * 0.92f - bp * h * 0.78f          // 从底部升到上方
+                val sway = sin(b.phase + bp * 7f) * b.sway
+                val px = w * b.xFrac + sway
+                val fade = if (bp < 0.12f) bp / 0.12f else ((1f - bp) / 0.88f).coerceIn(0f, 1f)
+                val grow = 0.6f + bp * 0.5f
+                val r = b.size * grow
+                // 光晕 + 本体 + 白色高光芯
+                drawCircle(color = b.tint.copy(alpha = 0.18f * fade), radius = r * 2.2f, center = Offset(px, rise))
+                drawCircle(color = b.tint.copy(alpha = 0.9f * fade), radius = r, center = Offset(px, rise))
+                drawCircle(color = Color(0xFFFFFFFB).copy(alpha = 0.85f * fade), radius = r * 0.4f, center = Offset(px - r * 0.25f, rise - r * 0.25f))
+            }
+        }
+        // 文字层：缩小 30%（34sp → 24sp）
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationY = -p * 110f
+                    val grow = (p / 0.22f).coerceAtMost(1f)
+                    scaleX = 0.82f + grow * 0.18f
+                    scaleY = 0.82f + grow * 0.18f
+                    alpha = if (p < 0.12f) p / 0.12f else ((1f - p) / 0.88f).coerceIn(0f, 1f)
+                },
+            contentAlignment = Alignment.TopCenter
+        ) {
+            Text(
+                text = "功德 +1",
+                color = Color(0xFFFFD54F),
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.offset(y = 168.dp + offsetDp.dp)
+            )
+        }
     }
 }
+
+private data class MeritBubble(
+    val delay: Float,
+    val xFrac: Float,
+    val size: Float,
+    val sway: Float,
+    val phase: Float,
+    val tint: Color
+)
 
 private data class Shard(
     val angle: Float,
