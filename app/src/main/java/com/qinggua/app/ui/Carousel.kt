@@ -58,6 +58,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
 import com.qinggua.app.data.AppViewModel
 import com.qinggua.app.data.Bucket
@@ -189,7 +190,9 @@ fun CarouselSession(
         vm.setCursor(lane, cursor)
     }
 
-    banner()
+    // 顶部栏提到最上层：手势 Box 是 fillMaxSize 会盖住 banner，
+    // 导致撤销/筛选/刷新等按钮点击被手势层吞掉。zIndex 保证按钮优先命中。
+    Box(modifier = Modifier.zIndex(10f)) { banner() }
 
     Box(
         modifier = Modifier
@@ -541,12 +544,12 @@ private fun FlyingOverlay(
                 },
             contentAlignment = Alignment.Center
         ) {
+            // 飞出的只有图片本身：不加 clip / background，
+            // 否则圆角深色卡片边框会跟着图片一起飞走，用户要的是"只有图片消失"。
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.74f)
                     .height(MAX_H)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFF141414))
             ) {
                 AsyncImage(
                     model = stillModel,
