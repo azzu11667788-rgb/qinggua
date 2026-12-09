@@ -132,6 +132,15 @@ fun CarouselSession(
             vm.setCursor(lane, cursor)
         }
     }
+    // 撤销后强制同步光标：undoLast 把光标回退到操作前，
+    // 本地 remember 光标不会自动跟随 vm.cursors，需监听撤销信号重新读取，
+    // 这样被撤销的图才会重新出现在主页转盘中间供再次选择。
+    val undoSignal by vm.undoSignal.collectAsState()
+    LaunchedEffect(undoSignal) {
+        if (undoSignal > 0) {
+            cursor = vm.cursor(lane).coerceAtMost(session.size)
+        }
+    }
 
     val page = remember { Animatable(0f) }
     val vert = remember { Animatable(0f) }

@@ -28,6 +28,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _undo = MutableStateFlow<MutableList<UndoBatch>>(store.loadUndo())
     val undo: StateFlow<List<UndoBatch>> = _undo.asStateFlow()
 
+    /** 撤销信号：每次撤销自增，转盘监听到后从 vm 重新读取光标，让被撤销的图回到主页供选 */
+    private val _undoSignal = MutableStateFlow(0)
+    val undoSignal: StateFlow<Int> = _undoSignal.asStateFlow()
+
     private val _filter = MutableStateFlow(store.loadFilter())
     val filter: StateFlow<FilterState> = _filter.asStateFlow()
 
@@ -199,7 +203,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         _buckets.value = nextBuckets
         store.saveBuckets(nextBuckets)
 
-        // 恢复该入口的光标
+        // 恢复该入口的光标到操作前，让被撤销的图重新回到转盘主页供选
         batch.entries.firstOrNull()?.let { e ->
             if (e.lane != Lane.ALL) setCursor(e.lane, e.cursorBefore)
         }
@@ -207,7 +211,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val nextStack = stack.dropLast(1).toMutableList()
         _undo.value = nextStack
         store.saveUndo(nextStack, _settings.value.undoLimit)
-        notify("已撤销：${batch.description}")
+        // 通知转盘重新读取光标（本地 remember 光标不会自动跟随 vm.cursors）
+        _undoSignal.value += 1
+        notify("已撤销，图片已回到主页供选")
     }
 
     // ---------- 真删 ----------
