@@ -493,64 +493,71 @@ private fun FlyingOverlay(
     }
     val imageLoader = remember { ThumbnailCache.imageLoader(context) }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val f = p
-                when (effect) {
-                    1 -> { // 斜向右上加速飞出 + 旋转
-                        val a = f * f
-                        translationX = a * 950f
-                        translationY = -a * 1150f - centerLiftPx
-                        rotationZ = a * 40f
-                        alpha = (1f - a).coerceIn(0f, 1f)
-                    }
-                    2 -> { // 原地快速碎裂消失，交给金粉
-                        val a = f * f
-                        scaleX = 1f - a * 0.92f
-                        scaleY = 1f - a * 0.92f
-                        alpha = (1f - f * 2.2f).coerceIn(0f, 1f)
-                        translationY = -centerLiftPx
-                    }
-                    3 -> { // 笔直向上，先慢后快（三次曲线）
-                        val a = f * f * f
-                        translationY = -a * 1700f - centerLiftPx
-                        alpha = (1f - a).coerceIn(0f, 1f)
-                    }
-                    4 -> { // 功德+1：原地淡出微缩
-                        alpha = (1f - f * 1.5f).coerceIn(0f, 1f)
-                        scaleX = 1f - f * 0.14f
-                        scaleY = 1f - f * 0.14f
-                        translationY = -centerLiftPx
-                    }
-                    else -> { // 火箭升空：图片原地缩小化身为火箭，不跟着一起飞
-                        val shrink = (f / 0.30f).coerceIn(0f, 1f)
-                        val s = 1f - shrink * 0.94f
-                        scaleX = s
-                        scaleY = s
-                        alpha = (1f - shrink).coerceIn(0f, 1f)
-                        translationY = -centerLiftPx
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
+    // 图片卡与火箭必须完全分离：
+    // 旧版把 RocketFly 放进这个带 alpha/scale 动画的 Box 里，
+    // 图片缩小淡出时父级 alpha→0、scale→0.06，把火箭一起变成透明小点，火箭永远看不见。
+    // 现在父 Box 只做定位容器、绝不设置 alpha/scale；火箭作为独立兄弟层自己控制显隐。
+    Box(modifier = Modifier.fillMaxSize()) {
         Box(
             modifier = Modifier
-                .fillMaxWidth(0.74f)
-                .height(MAX_H)
-                .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFF141414))
+                .fillMaxSize()
+                .graphicsLayer {
+                    val f = p
+                    when (effect) {
+                        1 -> { // 斜向右上加速飞出 + 旋转
+                            val a = f * f
+                            translationX = a * 950f
+                            translationY = -a * 1150f - centerLiftPx
+                            rotationZ = a * 40f
+                            alpha = (1f - a).coerceIn(0f, 1f)
+                        }
+                        2 -> { // 原地快速碎裂消失，交给金粉
+                            val a = f * f
+                            scaleX = 1f - a * 0.92f
+                            scaleY = 1f - a * 0.92f
+                            alpha = (1f - f * 2.2f).coerceIn(0f, 1f)
+                            translationY = -centerLiftPx
+                        }
+                        3 -> { // 笔直向上，先慢后快（三次曲线）
+                            val a = f * f * f
+                            translationY = -a * 1700f - centerLiftPx
+                            alpha = (1f - a).coerceIn(0f, 1f)
+                        }
+                        4 -> { // 功德+1：原地淡出微缩
+                            alpha = (1f - f * 1.5f).coerceIn(0f, 1f)
+                            scaleX = 1f - f * 0.14f
+                            scaleY = 1f - f * 0.14f
+                            translationY = -centerLiftPx
+                        }
+                        else -> { // 火箭升空：图片原地缩小化身为火箭，不跟着一起飞
+                            val shrink = (f / 0.30f).coerceIn(0f, 1f)
+                            val s = 1f - shrink * 0.94f
+                            scaleX = s
+                            scaleY = s
+                            alpha = (1f - shrink).coerceIn(0f, 1f)
+                            translationY = -centerLiftPx
+                        }
+                    }
+                },
+            contentAlignment = Alignment.Center
         ) {
-            AsyncImage(
-                model = stillModel,
-                contentDescription = null,
-                contentScale = ContentScale.Fit,
-                imageLoader = imageLoader,
-                modifier = Modifier.fillMaxSize()
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(0.74f)
+                    .height(MAX_H)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFF141414))
+            ) {
+                AsyncImage(
+                    model = stillModel,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    imageLoader = imageLoader,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
+        // 火箭：独立兄弟层，不继承图片卡的 alpha/scale，自己控制飞行与显隐
         if (effect == 0) {
             RocketFly(
                 model = rocketModel,
@@ -607,18 +614,18 @@ fun RocketFly(
     Box(
         modifier = modifier.graphicsLayer {
             val p = progressProvider().coerceIn(0f, 1f)
-            // 火箭全程可见：图片在前 0.3 缩小，火箭同时从小放大接棒，立即起飞
-            // 用二次曲线（比三次更早产生位移），380ms 内也能明显飞出
-            val launch = (p / 0.92f).coerceIn(0f, 1f)
+            // 火箭全程 alpha=1（绝不出现延迟淡入），前 12% 原地放大接住缩小的图片，随后加速升空
+            // 二次曲线先慢后快，380ms 内飞行轨迹清晰可见
+            val launch = ((p - 0.12f) / 0.88f).coerceIn(0f, 1f)
             val accel = launch * launch
             translationX = 0f
             translationY = -accel * flightPx - centerLiftPx
-            // 火箭从 0.45 放大到 1，正好接住缩小的图片，形成"图片变成火箭"
-            val pop = if (p < 0.3f) 0.45f + (p / 0.3f) * 0.55f else 1f
-            val s = pop * (0.95f + accel * 0.16f)
+            // 火箭从 0.5 放大到 1，正好接住缩小的图片，形成"图片变成火箭"
+            val pop = if (p < 0.28f) 0.5f + (p / 0.28f) * 0.5f else 1f
+            val s = pop * (0.95f + accel * 0.14f)
             scaleX = s
             scaleY = s
-            alpha = if (p > 0.88f) ((1f - p) / 0.12f).coerceIn(0f, 1f) else 1f
+            alpha = if (p > 0.90f) ((1f - p) / 0.10f).coerceIn(0f, 1f) else 1f
             rotationZ = 0f
         },
         contentAlignment = Alignment.Center
