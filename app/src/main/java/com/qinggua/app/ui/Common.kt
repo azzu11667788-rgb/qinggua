@@ -102,29 +102,42 @@ fun MediaGrid(
             .onGloballyPositioned { gridSize = it.size }
             .pointerInput(viewWithSelection, items.size) {
                 if (!viewWithSelection) return@pointerInput
-                // 只在「从圈圈上按下」时接管手势；其它区域不消费事件，保证网格仍可正常滚动
+                // 从圈圈上按下时先「不消费」事件，把单点交给圆点自身的 clickable（点一下立即选中/取消）。
+                // 只有手指真正移动超过阈值，才接管为批量拖选手势，避免抢走圆点的点击。
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     val startIdx = indexAt(down.position.x, down.position.y)
                     if (startIdx < 0 || !isCircle(down.position.x, down.position.y, startIdx)) return@awaitEachGesture
-                    down.consume()
-                    dragActive = true
-                    lastIndex = startIdx
-                    onSelectStart(items[startIdx].id)
+                    val slop = 12f
+                    var dragging = false
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: continue
-                        val idx = indexAt(change.position.x, change.position.y)
-                        if (idx >= 0 && idx != lastIndex) {
-                            lastIndex = idx
-                            onSelectEnter(items[idx].id)
+                        if (!dragging) {
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (dx * dx + dy * dy >= slop * slop) {
+                                dragging = true
+                                dragActive = true
+                                lastIndex = startIdx
+                                onSelectStart(items[startIdx].id)
+                            }
                         }
-                        change.consume()
+                        if (dragging) {
+                            val idx = indexAt(change.position.x, change.position.y)
+                            if (idx >= 0 && idx != lastIndex) {
+                                lastIndex = idx
+                                onSelectEnter(items[idx].id)
+                            }
+                            change.consume()
+                        }
                         if (!change.pressed) break
                     }
-                    onSelectEnd()
-                    dragActive = false
-                    lastIndex = -1
+                    if (dragging) {
+                        onSelectEnd()
+                        dragActive = false
+                        lastIndex = -1
+                    }
                 }
             },
         contentPadding = androidx.compose.foundation.layout.PaddingValues(2.dp),
