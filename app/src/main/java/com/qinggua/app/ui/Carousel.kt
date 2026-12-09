@@ -2,6 +2,7 @@ package com.qinggua.app.ui
 
 import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -492,7 +493,7 @@ fun RocketFly(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .offset(x = (-14).dp, y = 10.dp)
-                .size(width = (22 * flame).dp, height = (46 * flame).dp)
+                .size(width = (22f * flame).dp, height = (46f * flame).dp)
                 .clip(RoundedCornerShape(50))
                 .background(
                     Brush.verticalGradient(
