@@ -1,1 +1,76 @@
-cGx1Z2lucyB7CiAgICBpZCgiY29tLmFuZHJvaWQuYXBwbGljYXRpb24iKQogICAgaWQoIm9yZy5qZXRicmFpbnMua290bGluLmFuZHJvaWQiKQp9CgphbmRyb2lkIHsKICAgIG5hbWVzcGFjZSA9ICJjb20ucWluZ2d1YS5hcHAiCiAgICBjb21waWxlU2RrID0gMzQKCiAgICBkZWZhdWx0Q29uZmlnIHsKICAgICAgICBhcHBsaWNhdGlvbklkID0gImNvbS5xaW5nZ3VhLmFwcCIKICAgICAgICBtaW5TZGsgPSAyNgogICAgICAgIHRhcmdldFNkayA9IDM0CiAgICAgICAgdmVyc2lvbkNvZGUgPSA1CiAgICAgICAgdmVyc2lvbk5hbWUgPSAiMi4zIgogICAgfQoKICAgIGJ1aWxkVHlwZXMgewogICAgICAgIHJlbGVhc2UgewogICAgICAgICAgICBpc01pbmlmeUVuYWJsZWQgPSBmYWxzZQogICAgICAgICAgICBwcm9ndWFyZEZpbGVzKGdldERlZmF1bHRQcm9ndWFyZEZpbGUoInByb2d1YXJkLWFuZHJvaWQtb3B0aW1pemUudHh0IiksICJwcm9ndWFyZC1ydWxlcy5wcm8iKQogICAgICAgIH0KICAgIH0KCiAgICBjb21waWxlT3B0aW9ucyB7CiAgICAgICAgc291cmNlQ29tcGF0aWJpbGl0eSA9IEphdmFWZXJzaW9uLlZFUlNJT05fMTcKICAgICAgICB0YXJnZXRDb21wYXRpYmlsaXR5ID0gSmF2YVZlcnNpb24uVkVSU0lPTl8xNwogICAgfQoKICAgIGtvdGxpbk9wdGlvbnMgewogICAgICAgIGp2bVRhcmdldCA9ICIxNyIKICAgIH0KCiAgICBidWlsZEZlYXR1cmVzIHsKICAgICAgICBjb21wb3NlID0gdHJ1ZQogICAgfQoKICAgIGNvbXBvc2VPcHRpb25zIHsKICAgICAgICBrb3RsaW5Db21waWxlckV4dGVuc2lvblZlcnNpb24gPSAiMS41LjE0IgogICAgfQoKICAgIHBhY2thZ2luZyB7CiAgICAgICAgcmVzb3VyY2VzIHsKICAgICAgICAgICAgZXhjbHVkZXMgKz0gIi9NRVRBLUlORi97QUwyLjAsTEdQTDIuMX0iCiAgICAgICAgfQogICAgfQp9CgpkZXBlbmRlbmNpZXMgewogICAgdmFsIGNvbXBvc2VCb20gPSBwbGF0Zm9ybSgiYW5kcm9pZHguY29tcG9zZTpjb21wb3NlLWJvbToyMDI0LjA5LjAyIikKICAgIGltcGxlbWVudGF0aW9uKGNvbXBvc2VCb20pCiAgICBhbmRyb2lkVGVzdEltcGxlbWVudGF0aW9uKGNvbXBvc2VCb20pCgogICAgaW1wbGVtZW50YXRpb24oImFuZHJvaWR4LmNvcmU6Y29yZS1rdHg6MS4xMy4xIikKICAgIGltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5saWZlY3ljbGU6bGlmZWN5Y2xlLXJ1bnRpbWUta3R4OjIuOC42IikKICAgIGltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5hY3Rpdml0eTphY3Rpdml0eS1jb21wb3NlOjEuOS4yIikKICAgIGltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5mcmFnbWVudDpmcmFnbWVudC1rdHg6MS44LjQiKQogICAgaW1wbGVtZW50YXRpb24oImFuZHJvaWR4LmxpZmVjeWNsZTpsaWZlY3ljbGUtdmlld21vZGVsLWNvbXBvc2U6Mi44LjYiKQoKICAgIGltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5jb21wb3NlLnVpOnVpIikKICAgIGltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5jb21wb3NlLmZvdW5kYXRpb246Zm91bmRhdGlvbiIpCiAgICBpbXBsZW1lbnRhdGlvbigiYW5kcm9pZHguY29tcG9zZS51aTp1aS10b29saW5nLXByZXZpZXciKQogICAgaW1wbGVtZW50YXRpb24oImFuZHJvaWR4LmNvbXBvc2UubWF0ZXJpYWwzOm1hdGVyaWFsMyIpCiAgICBpbXBsZW1lbnRhdGlvbigiYW5kcm9pZHguY29tcG9zZS5tYXRlcmlhbDptYXRlcmlhbC1pY29ucy1leHRlbmRlZCIpCgogICAgaW1wbGVtZW50YXRpb24oImFuZHJvaWR4Lm5hdmlnYXRpb246bmF2aWdhdGlvbi1jb21wb3NlOjIuNy43IikKICAgIGltcGxlbWVudGF0aW9uKCJpby5jb2lsLWt0OmNvaWwtY29tcG9zZToyLjYuMCIpCiAgICBpbXBsZW1lbnRhdGlvbigiaW8uY29pbC1rdDpjb2lsLXZpZGVvOjIuNi4wIikKICAgIGltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5tZWRpYTM6bWVkaWEzLWV4b3BsYXllcjoxLjQuMSIpCiAgICBpbXBsZW1lbnRhdGlvbigiYW5kcm9pZHgubWVkaWEzOm1lZGlhMy11aToxLjQuMSIpCiAgICBpbXBsZW1lbnRhdGlvbigiYW5kcm9pZHguYmlvbWV0cmljOmJpb21ldHJpYzoxLjEuMCIpCiAgICBpbXBsZW1lbnRhdGlvbigiYW5kcm9pZHguZG9jdW1lbnRmaWxlOmRvY3VtZW50ZmlsZToxLjAuMSIpCiAgICBpbXBsZW1lbnRhdGlvbigib3JnLmpldGJyYWlucy5rb3RsaW54OmtvdGxpbngtY29yb3V0aW5lcy1hbmRyb2lkOjEuOC4xIikKCiAgICBkZWJ1Z0ltcGxlbWVudGF0aW9uKCJhbmRyb2lkeC5jb21wb3NlLnVpOnVpLXRvb2xpbmciKQp9Cg==
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.qinggua.app"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.qinggua.app"
+        minSdk = 26
+        targetSdk = 34
+        versionCode = 5
+        versionName = "2.3"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.14"
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+}
+
+dependencies {
+    val composeBom = platform("androidx.compose:compose-bom:2024.09.02")
+    implementation(composeBom)
+    androidTestImplementation(composeBom)
+
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.6")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.fragment:fragment-ktx:1.8.4")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.6")
+
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+
+    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation("io.coil-kt:coil-compose:2.6.0")
+    implementation("io.coil-kt:coil-video:2.6.0")
+    implementation("androidx.media3:media3-exoplayer:1.4.1")
+    implementation("androidx.media3:media3-ui:1.4.1")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    debugImplementation("androidx.compose.ui:ui-tooling")
+}

@@ -1,1 +1,165 @@
-cGFja2FnZSBjb20ucWluZ2d1YS5hcHAuZGF0YQoKaW1wb3J0IGFuZHJvaWQuY29udGVudC5Db250ZXh0CmltcG9ydCBvcmcuanNvbi5KU09OQXJyYXkKaW1wb3J0IG9yZy5qc29uLkpTT05PYmplY3QKCi8qKgogKiDmnKzmnLrnirbmgIHmjIHkuYXljJbvvIhTaGFyZWRQcmVmZXJlbmNlcyArIEpTT07vvInjgIIKICog5Y+q5L+d5a2Y6Z2eIFVOUkVWSUVXRUQg55qE5pig5bCE77yM6YG/5YWN5a2Y5Yeg5Y2D5p2h6buY6K6k5YC844CCCiAqLwpjbGFzcyBTdGF0ZVN0b3JlKGNvbnRleHQ6IENvbnRleHQpIHsKCiAgICBwcml2YXRlIHZhbCBwcmVmcyA9IGNvbnRleHQuZ2V0U2hhcmVkUHJlZmVyZW5jZXMoInFpbmdndWFfc3RhdGUiLCBDb250ZXh0Lk1PREVfUFJJVkFURSkKCiAgICBjb21wYW5pb24gb2JqZWN0IHsKICAgICAgICBwcml2YXRlIGNvbnN0IHZhbCBLX0JVQ0tFVFMgPSAiYnVja2V0cyIgICAgICAvLyB7ICJpZCI6ICJrZXB0fHRyYXNofHBlbmRpbmciIH0KICAgICAgICBwcml2YXRlIGNvbnN0IHZhbCBLX0NVUlNPUlMgPSAiY3Vyc29ycyIgICAgICAvLyB7ICJwaG90byI6IDEyLCAidmlkZW8iOiAwLCAiYWxsIjogOCB9CiAgICAgICAgcHJpdmF0ZSBjb25zdCB2YWwgS19VTkRPID0gInVuZG8iICAgICAgICAgICAgLy8gWyB7IGRlc2MsIGVudHJpZXM6Wy4uLl0gfSwgLi4uIF0KICAgICAgICBwcml2YXRlIGNvbnN0IHZhbCBLX0ZJTFRFUiA9ICJmaWx0ZXIiCiAgICAgICAgcHJpdmF0ZSBjb25zdCB2YWwgS19TRVRUSU5HUyA9ICJzZXR0aW5ncyIKICAgIH0KCiAgICAvLyAtLS0tLS0tLS0tIOWIhuexu+eKtuaAgSAtLS0tLS0tLS0tCgogICAgZnVuIGxvYWRCdWNrZXRzKCk6IE11dGFibGVNYXA8TG9uZywgQnVja2V0PiB7CiAgICAgICAgdmFsIG1hcCA9IG11dGFibGVNYXBPZjxMb25nLCBCdWNrZXQ+KCkKICAgICAgICB0cnkgewogICAgICAgICAgICB2YWwgb2JqID0gSlNPTk9iamVjdChwcmVmcy5nZXRTdHJpbmcoS19CVUNLRVRTLCAie30iKSA/OiAie30iKQogICAgICAgICAgICB2YWwga2V5cyA9IG9iai5rZXlzKCkKICAgICAgICAgICAgd2hpbGUgKGtleXMuaGFzTmV4dCgpKSB7CiAgICAgICAgICAgICAgICB2YWwgayA9IGtleXMubmV4dCgpCiAgICAgICAgICAgICAgICB2YWwgaWQgPSBrLnRvTG9uZ09yTnVsbCgpID86IGNvbnRpbnVlCiAgICAgICAgICAgICAgICBtYXBbaWRdID0gQnVja2V0LmZyb20ob2JqLm9wdFN0cmluZyhrKSkKICAgICAgICAgICAgfQogICAgICAgIH0gY2F0Y2ggKGU6IEV4Y2VwdGlvbikgeyB9CiAgICAgICAgcmV0dXJuIG1hcAogICAgfQoKICAgIGZ1biBzYXZlQnVja2V0cyhtYXA6IE1hcDxMb25nLCBCdWNrZXQ+KSB7CiAgICAgICAgdmFsIG9iaiA9IEpTT05PYmplY3QoKQogICAgICAgIG1hcC5mb3JFYWNoIHsgKGlkLCBiKSAtPiBpZiAoYiAhPSBCdWNrZXQuVU5SRVZJRVdFRCkgb2JqLnB1dChpZC50b1N0cmluZygpLCBiLmtleSkgfQogICAgICAgIHByZWZzLmVkaXQoKS5wdXRTdHJpbmcoS19CVUNLRVRTLCBvYmoudG9TdHJpbmcoKSkuYXBwbHkoKQogICAgfQoKICAgIC8qKiDnnJ/liKDlkI7mioogaWQg5LuO54q25oCB6YeM5b275bqV56e76ZmkICovCiAgICBmdW4gcmVtb3ZlSWRzKGlkczogQ29sbGVjdGlvbjxMb25nPikgewogICAgICAgIHZhbCBtYXAgPSBsb2FkQnVja2V0cygpCiAgICAgICAgaWRzLmZvckVhY2ggeyBtYXAucmVtb3ZlKGl0KSB9CiAgICAgICAgc2F2ZUJ1Y2tldHMobWFwKQogICAgfQoKICAgIC8vIC0tLS0tLS0tLS0g5pat54K56L+b5bqmIC0tLS0tLS0tLS0KCiAgICBmdW4gbG9hZEN1cnNvcnMoKTogTXV0YWJsZU1hcDxMYW5lLCBJbnQ+IHsKICAgICAgICB2YWwgbWFwID0gbXV0YWJsZU1hcE9mPExhbmUsIEludD4oKQogICAgICAgIHRyeSB7CiAgICAgICAgICAgIHZhbCBvYmogPSBKU09OT2JqZWN0KHByZWZzLmdldFN0cmluZyhLX0NVUlNPUlMsICJ7fSIpID86ICJ7fSIpCiAgICAgICAgICAgIExhbmUudmFsdWVzKCkuZm9yRWFjaCB7IGxhbmUgLT4gbWFwW2xhbmVdID0gb2JqLm9wdEludChsYW5lLmtleSwgMCkgfQogICAgICAgIH0gY2F0Y2ggKGU6IEV4Y2VwdGlvbikgewogICAgICAgICAgICBMYW5lLnZhbHVlcygpLmZvckVhY2ggeyBtYXBbaXRdID0gMCB9CiAgICAgICAgfQogICAgICAgIHJldHVybiBtYXAKICAgIH0KCiAgICBmdW4gc2F2ZUN1cnNvcnMobWFwOiBNYXA8TGFuZSwgSW50PikgewogICAgICAgIHZhbCBvYmogPSBKU09OT2JqZWN0KCkKICAgICAgICBtYXAuZm9yRWFjaCB7IChsYW5lLCBpZHgpIC0+IG9iai5wdXQobGFuZS5rZXksIGlkeCkgfQogICAgICAgIHByZWZzLmVkaXQoKS5wdXRTdHJpbmcoS19DVVJTT1JTLCBvYmoudG9TdHJpbmcoKSkuYXBwbHkoKQogICAgfQoKICAgIC8vIC0tLS0tLS0tLS0g5pKk6ZSA5qCIIC0tLS0tLS0tLS0KCiAgICBmdW4gbG9hZFVuZG8oKTogTXV0YWJsZUxpc3Q8VW5kb0JhdGNoPiB7CiAgICAgICAgdmFsIGxpc3QgPSBtdXRhYmxlTGlzdE9mPFVuZG9CYXRjaD4oKQogICAgICAgIHRyeSB7CiAgICAgICAgICAgIHZhbCBhcnIgPSBKU09OQXJyYXkocHJlZnMuZ2V0U3RyaW5nKEtfVU5ETywgIltdIikgPzogIltdIikKICAgICAgICAgICAgZm9yIChpIGluIDAgdW50aWwgYXJyLmxlbmd0aCgpKSB7CiAgICAgICAgICAgICAgICB2YWwgbyA9IGFyci5nZXRKU09OT2JqZWN0KGkpCiAgICAgICAgICAgICAgICB2YWwgZW50cmllcyA9IG11dGFibGVMaXN0T2Y8VW5kb0VudHJ5PigpCiAgICAgICAgICAgICAgICB2YWwgZWEgPSBvLm9wdEpTT05BcnJheSgiZW50cmllcyIpID86IEpTT05BcnJheSgpCiAgICAgICAgICAgICAgICBmb3IgKGogaW4gMCB1bnRpbCBlYS5sZW5ndGgoKSkgewogICAgICAgICAgICAgICAgICAgIHZhbCBlID0gZWEuZ2V0SlNPTk9iamVjdChqKQogICAgICAgICAgICAgICAgICAgIGVudHJpZXMgKz0gVW5kb0VudHJ5KAogICAgICAgICAgICAgICAgICAgICAgICBtZWRpYUlkID0gZS5nZXRMb25nKCJpZCIpLAogICAgICAgICAgICAgICAgICAgICAgICBwcmV2aW91c0J1Y2tldCA9IEJ1Y2tldC5mcm9tKGUub3B0U3RyaW5nKCJiIikpLAogICAgICAgICAgICAgICAgICAgICAgICBsYW5lID0gTGFuZS5mcm9tKGUub3B0U3RyaW5nKCJsYW5lIikpLAogICAgICAgICAgICAgICAgICAgICAgICBjdXJzb3JCZWZvcmUgPSBlLm9wdEludCgiY3VyIikKICAgICAgICAgICAgICAgICAgICApCiAgICAgICAgICAgICAgICB9CiAgICAgICAgICAgICAgICBsaXN0ICs9IFVuZG9CYXRjaChlbnRyaWVzLCBvLm9wdFN0cmluZygiZGVzYyIpKQogICAgICAgICAgICB9CiAgICAgICAgfSBjYXRjaCAoZTogRXhjZXB0aW9uKSB7IH0KICAgICAgICByZXR1cm4gbGlzdAogICAgfQoKICAgIGZ1biBzYXZlVW5kbyhsaXN0OiBMaXN0PFVuZG9CYXRjaD4sIGxpbWl0OiBJbnQpIHsKICAgICAgICB2YWwgYXJyID0gSlNPTkFycmF5KCkKICAgICAgICBsaXN0LnRha2VMYXN0KGxpbWl0KS5mb3JFYWNoIHsgYmF0Y2ggLT4KICAgICAgICAgICAgdmFsIG8gPSBKU09OT2JqZWN0KCkKICAgICAgICAgICAgby5wdXQoImRlc2MiLCBiYXRjaC5kZXNjcmlwdGlvbikKICAgICAgICAgICAgdmFsIGVhID0gSlNPTkFycmF5KCkKICAgICAgICAgICAgYmF0Y2guZW50cmllcy5mb3JFYWNoIHsgZSAtPgogICAgICAgICAgICAgICAgdmFsIHggPSBKU09OT2JqZWN0KCkKICAgICAgICAgICAgICAgIHgucHV0KCJpZCIsIGUubWVkaWFJZCkKICAgICAgICAgICAgICAgIHgucHV0KCJiIiwgZS5wcmV2aW91c0J1Y2tldC5rZXkpCiAgICAgICAgICAgICAgICB4LnB1dCgibGFuZSIsIGUubGFuZS5rZXkpCiAgICAgICAgICAgICAgICB4LnB1dCgiY3VyIiwgZS5jdXJzb3JCZWZvcmUpCiAgICAgICAgICAgICAgICBlYS5wdXQoeCkKICAgICAgICAgICAgfQogICAgICAgICAgICBvLnB1dCgiZW50cmllcyIsIGVhKQogICAgICAgICAgICBhcnIucHV0KG8pCiAgICAgICAgfQogICAgICAgIHByZWZzLmVkaXQoKS5wdXRTdHJpbmcoS19VTkRPLCBhcnIudG9TdHJpbmcoKSkuYXBwbHkoKQogICAgfQoKICAgIC8vIC0tLS0tLS0tLS0g562b6YCJIC0tLS0tLS0tLS0KCiAgICBmdW4gbG9hZEZpbHRlcigpOiBGaWx0ZXJTdGF0ZSA9IHRyeSB7CiAgICAgICAgdmFsIG8gPSBKU09OT2JqZWN0KHByZWZzLmdldFN0cmluZyhLX0ZJTFRFUiwgInt9IikgPzogInt9IikKICAgICAgICBGaWx0ZXJTdGF0ZSgKICAgICAgICAgICAgc29ydE5ld2VzdEZpcnN0ID0gaWYgKG8uaGFzKCJzb3J0IikpIG8uZ2V0Qm9vbGVhbigic29ydCIpIGVsc2UgdHJ1ZSwKICAgICAgICAgICAgYnVja2V0TmFtZSA9IGlmIChvLmlzTnVsbCgiYnVja2V0IikpIG51bGwgZWxzZSBvLm9wdFN0cmluZygiYnVja2V0IiksCiAgICAgICAgICAgIHllYXJNb250aCA9IGlmIChvLmlzTnVsbCgieW0iKSkgbnVsbCBlbHNlIG8ub3B0U3RyaW5nKCJ5bSIpCiAgICAgICAgKQogICAgfSBjYXRjaCAoZTogRXhjZXB0aW9uKSB7IEZpbHRlclN0YXRlKCkgfQoKICAgIGZ1biBzYXZlRmlsdGVyKGY6IEZpbHRlclN0YXRlKSB7CiAgICAgICAgdmFsIG8gPSBKU09OT2JqZWN0KCkKICAgICAgICBvLnB1dCgic29ydCIsIGYuc29ydE5ld2VzdEZpcnN0KQogICAgICAgIG8ucHV0KCJidWNrZXQiLCBmLmJ1Y2tldE5hbWUpCiAgICAgICAgby5wdXQoInltIiwgZi55ZWFyTW9udGgpCiAgICAgICAgcHJlZnMuZWRpdCgpLnB1dFN0cmluZyhLX0ZJTFRFUiwgby50b1N0cmluZygpKS5hcHBseSgpCiAgICB9CgogICAgLy8gLS0tLS0tLS0tLSDorr7nva4gLS0tLS0tLS0tLQoKICAgIGZ1biBsb2FkU2V0dGluZ3MoKTogU2V0dGluZ3MgPSB0cnkgewogICAgICAgIHZhbCBvID0gSlNPTk9iamVjdChwcmVmcy5nZXRTdHJpbmcoS19TRVRUSU5HUywgInt9IikgPzogInt9IikKICAgICAgICBTZXR0aW5ncygKICAgICAgICAgICAgdW5sb2NrRW5hYmxlZCA9IG8ub3B0Qm9vbGVhbigidW5sb2NrIiwgZmFsc2UpLAogICAgICAgICAgICBnZXN0dXJlU2Vuc2l0aXZpdHkgPSBvLm9wdERvdWJsZSgic2VucyIsIDAuMjApLnRvRmxvYXQoKS5jb2VyY2VJbigwLjE1ZiwgMC43ZiksCiAgICAgICAgICAgIHVuZG9MaW1pdCA9IG8ub3B0SW50KCJ1bmRvTGltaXQiLCAyMCkuY29lcmNlSW4oMSwgMTAwKSwKICAgICAgICAgICAgdHJhc2hDb25maXJtID0gaWYgKG8uaGFzKCJjb25maXJtIikpIG8uZ2V0Qm9vbGVhbigiY29uZmlybSIpIGVsc2UgdHJ1ZSwKICAgICAgICAgICAgdmlkZW9BdXRvUGxheSA9IGlmIChvLmhhcygiYXV0b3BsYXkiKSkgby5nZXRCb29sZWFuKCJhdXRvcGxheSIpIGVsc2UgdHJ1ZSwKICAgICAgICAgICAgdGhlbWVNb2RlID0gby5vcHRJbnQoInRoZW1lIiwgMCkuY29lcmNlSW4oMCwgMiksCiAgICAgICAgICAgIGhhbmRib29rU2VlbiA9IG8ub3B0Qm9vbGVhbigiaGFuZGJvb2siLCBmYWxzZSksCiAgICAgICAgICAgIHJvY2tldElkID0gby5vcHRTdHJpbmcoInJvY2tldCIsICJidWlsdGluX2dvbGRmbHV4IiksCiAgICAgICAgICAgIGRlbGV0ZUVmZmVjdCA9IG8ub3B0SW50KCJkZWxldGVFZmZlY3QiLCAwKQogICAgICAgICkKICAgIH0gY2F0Y2ggKGU6IEV4Y2VwdGlvbikgeyBTZXR0aW5ncygpIH0KCiAgICBmdW4gc2F2ZVNldHRpbmdzKHM6IFNldHRpbmdzKSB7CiAgICAgICAgdmFsIG8gPSBKU09OT2JqZWN0KCkKICAgICAgICBvLnB1dCgidW5sb2NrIiwgcy51bmxvY2tFbmFibGVkKQogICAgICAgIG8ucHV0KCJzZW5zIiwgcy5nZXN0dXJlU2Vuc2l0aXZpdHkudG9Eb3VibGUoKSkKICAgICAgICBvLnB1dCgidW5kb0xpbWl0Iiwgcy51bmRvTGltaXQpCiAgICAgICAgby5wdXQoImNvbmZpcm0iLCBzLnRyYXNoQ29uZmlybSkKICAgICAgICBvLnB1dCgiYXV0b3BsYXkiLCBzLnZpZGVvQXV0b1BsYXkpCiAgICAgICAgby5wdXQoInRoZW1lIiwgcy50aGVtZU1vZGUpCiAgICAgICAgby5wdXQoImhhbmRib29rIiwgcy5oYW5kYm9va1NlZW4pCiAgICAgICAgby5wdXQoInJvY2tldCIsIHMucm9ja2V0SWQpCiAgICAgICAgby5wdXQoImRlbGV0ZUVmZmVjdCIsIHMuZGVsZXRlRWZmZWN0KQogICAgICAgIHByZWZzLmVkaXQoKS5wdXRTdHJpbmcoS19TRVRUSU5HUywgby50b1N0cmluZygpKS5hcHBseSgpCiAgICB9Cn0K
+package com.qinggua.app.data
+
+import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * 本机状态持久化（SharedPreferences + JSON）。
+ * 只保存非 UNREVIEWED 的映射，避免存几千条默认值。
+ */
+class StateStore(context: Context) {
+
+    private val prefs = context.getSharedPreferences("qinggua_state", Context.MODE_PRIVATE)
+
+    companion object {
+        private const val K_BUCKETS = "buckets"      // { "id": "kept|trash|pending" }
+        private const val K_CURSORS = "cursors"      // { "photo": 12, "video": 0, "all": 8 }
+        private const val K_UNDO = "undo"            // [ { desc, entries:[...] }, ... ]
+        private const val K_FILTER = "filter"
+        private const val K_SETTINGS = "settings"
+    }
+
+    // ---------- 分类状态 ----------
+
+    fun loadBuckets(): MutableMap<Long, Bucket> {
+        val map = mutableMapOf<Long, Bucket>()
+        try {
+            val obj = JSONObject(prefs.getString(K_BUCKETS, "{}") ?: "{}")
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val id = k.toLongOrNull() ?: continue
+                map[id] = Bucket.from(obj.optString(k))
+            }
+        } catch (e: Exception) { }
+        return map
+    }
+
+    fun saveBuckets(map: Map<Long, Bucket>) {
+        val obj = JSONObject()
+        map.forEach { (id, b) -> if (b != Bucket.UNREVIEWED) obj.put(id.toString(), b.key) }
+        prefs.edit().putString(K_BUCKETS, obj.toString()).apply()
+    }
+
+    /** 真删后把 id 从状态里彻底移除 */
+    fun removeIds(ids: Collection<Long>) {
+        val map = loadBuckets()
+        ids.forEach { map.remove(it) }
+        saveBuckets(map)
+    }
+
+    // ---------- 断点进度 ----------
+
+    fun loadCursors(): MutableMap<Lane, Int> {
+        val map = mutableMapOf<Lane, Int>()
+        try {
+            val obj = JSONObject(prefs.getString(K_CURSORS, "{}") ?: "{}")
+            Lane.values().forEach { lane -> map[lane] = obj.optInt(lane.key, 0) }
+        } catch (e: Exception) {
+            Lane.values().forEach { map[it] = 0 }
+        }
+        return map
+    }
+
+    fun saveCursors(map: Map<Lane, Int>) {
+        val obj = JSONObject()
+        map.forEach { (lane, idx) -> obj.put(lane.key, idx) }
+        prefs.edit().putString(K_CURSORS, obj.toString()).apply()
+    }
+
+    // ---------- 撤销栈 ----------
+
+    fun loadUndo(): MutableList<UndoBatch> {
+        val list = mutableListOf<UndoBatch>()
+        try {
+            val arr = JSONArray(prefs.getString(K_UNDO, "[]") ?: "[]")
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val entries = mutableListOf<UndoEntry>()
+                val ea = o.optJSONArray("entries") ?: JSONArray()
+                for (j in 0 until ea.length()) {
+                    val e = ea.getJSONObject(j)
+                    entries += UndoEntry(
+                        mediaId = e.getLong("id"),
+                        previousBucket = Bucket.from(e.optString("b")),
+                        lane = Lane.from(e.optString("lane")),
+                        cursorBefore = e.optInt("cur")
+                    )
+                }
+                list += UndoBatch(entries, o.optString("desc"))
+            }
+        } catch (e: Exception) { }
+        return list
+    }
+
+    fun saveUndo(list: List<UndoBatch>, limit: Int) {
+        val arr = JSONArray()
+        list.takeLast(limit).forEach { batch ->
+            val o = JSONObject()
+            o.put("desc", batch.description)
+            val ea = JSONArray()
+            batch.entries.forEach { e ->
+                val x = JSONObject()
+                x.put("id", e.mediaId)
+                x.put("b", e.previousBucket.key)
+                x.put("lane", e.lane.key)
+                x.put("cur", e.cursorBefore)
+                ea.put(x)
+            }
+            o.put("entries", ea)
+            arr.put(o)
+        }
+        prefs.edit().putString(K_UNDO, arr.toString()).apply()
+    }
+
+    // ---------- 筛选 ----------
+
+    fun loadFilter(): FilterState = try {
+        val o = JSONObject(prefs.getString(K_FILTER, "{}") ?: "{}")
+        FilterState(
+            sortNewestFirst = if (o.has("sort")) o.getBoolean("sort") else true,
+            bucketName = if (o.isNull("bucket")) null else o.optString("bucket"),
+            yearMonth = if (o.isNull("ym")) null else o.optString("ym")
+        )
+    } catch (e: Exception) { FilterState() }
+
+    fun saveFilter(f: FilterState) {
+        val o = JSONObject()
+        o.put("sort", f.sortNewestFirst)
+        o.put("bucket", f.bucketName)
+        o.put("ym", f.yearMonth)
+        prefs.edit().putString(K_FILTER, o.toString()).apply()
+    }
+
+    // ---------- 设置 ----------
+
+    fun loadSettings(): Settings = try {
+        val o = JSONObject(prefs.getString(K_SETTINGS, "{}") ?: "{}")
+        Settings(
+            unlockEnabled = o.optBoolean("unlock", false),
+            gestureSensitivity = o.optDouble("sens", 0.20).toFloat().coerceIn(0.15f, 0.7f),
+            undoLimit = o.optInt("undoLimit", 20).coerceIn(1, 100),
+            trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true,
+            videoAutoPlay = if (o.has("autoplay")) o.getBoolean("autoplay") else true,
+            themeMode = o.optInt("theme", 0).coerceIn(0, 2),
+            handbookSeen = o.optBoolean("handbook", false),
+            rocketId = o.optString("rocket", "builtin_goldflux"),
+            deleteEffect = o.optInt("deleteEffect", 0)
+        )
+    } catch (e: Exception) { Settings() }
+
+    fun saveSettings(s: Settings) {
+        val o = JSONObject()
+        o.put("unlock", s.unlockEnabled)
+        o.put("sens", s.gestureSensitivity.toDouble())
+        o.put("undoLimit", s.undoLimit)
+        o.put("confirm", s.trashConfirm)
+        o.put("autoplay", s.videoAutoPlay)
+        o.put("theme", s.themeMode)
+        o.put("handbook", s.handbookSeen)
+        o.put("rocket", s.rocketId)
+        o.put("deleteEffect", s.deleteEffect)
+        prefs.edit().putString(K_SETTINGS, o.toString()).apply()
+    }
+}

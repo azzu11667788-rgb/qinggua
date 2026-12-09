@@ -1,1 +1,53 @@
-bmFtZTog5p6E5bu65riF55OcIEFQSwoKIyDop6blj5Hml7bmnLrvvJoKIyAxLiDmiYvliqjngrkgIlJ1biB3b3JrZmxvdyLvvIjmjqjojZDnrKzkuIDmrKHnlKjov5nkuKrvvIkKIyAyLiDmjqjpgIHku6PnoIHliLAgbWFpbiAvIG1hc3RlciDliIbmlK/ml7boh6rliqjmnoTlu7oKb246CiAgd29ya2Zsb3dfZGlzcGF0Y2g6CiAgcHVzaDoKICAgIGJyYW5jaGVzOiBbbWFpbiwgbWFzdGVyXQoKam9iczoKICBidWlsZDoKICAgIHJ1bnMtb246IHVidW50dS1sYXRlc3QKICAgIHN0ZXBzOgogICAgICAtIG5hbWU6IOaLieWPluS7o+eggQogICAgICAgIHVzZXM6IGFjdGlvbnMvY2hlY2tvdXRAdjQKCiAgICAgIC0gbmFtZTog6K6+572uIEpESyAxNwogICAgICAgIHVzZXM6IGFjdGlvbnMvc2V0dXAtamF2YUB2NAogICAgICAgIHdpdGg6CiAgICAgICAgICBkaXN0cmlidXRpb246IHRlbXVyaW4KICAgICAgICAgIGphdmEtdmVyc2lvbjogJzE3JwoKICAgICAgLSBuYW1lOiDlh4blpIcgQW5kcm9pZCBTREsKICAgICAgICAjIEdpdEh1YiDnmoQgdWJ1bnR1LWxhdGVzdCDlt7LpooToo4UgQW5kcm9pZCBTREvvvIzml6DpnIAgc2V0dXAtYW5kcm9pZCDmj5Lku7YKICAgICAgICAjIO+8iOivpeaPkuS7tum7mOiupOWuieijheeahCB0b29scyDljIXlt7LooqsgR29vZ2xlIOS4i+aetu+8jOS8muebtOaOpeWksei0pe+8iQogICAgICAgIHJ1bjogfAogICAgICAgICAgZWNobyAiQU5EUk9JRF9IT01FPSRBTkRST0lEX0hPTUUiCiAgICAgICAgICBTREtNQU5BR0VSPSIkQU5EUk9JRF9IT01FL2NtZGxpbmUtdG9vbHMvbGF0ZXN0L2Jpbi9zZGttYW5hZ2VyIgogICAgICAgICAgeWVzIHwgIiRTREtNQU5BR0VSIiAtLWxpY2Vuc2VzID4gL2Rldi9udWxsIDI+JjEgfHwgdHJ1ZQogICAgICAgICAgIiRTREtNQU5BR0VSIiAicGxhdGZvcm1zO2FuZHJvaWQtMzQiICJidWlsZC10b29sczszNC4wLjAiCgogICAgICAtIG5hbWU6IOiuvue9riBHcmFkbGUgOC45CiAgICAgICAgdXNlczogZ3JhZGxlL2FjdGlvbnMvc2V0dXAtZ3JhZGxlQHYzCiAgICAgICAgd2l0aDoKICAgICAgICAgIGdyYWRsZS12ZXJzaW9uOiA4LjkKCiAgICAgIC0gbmFtZTog55Sf5oiQIEdyYWRsZSBXcmFwcGVyCiAgICAgICAgIyDlt6XnqIvph4zmsqHmnIkgZ3JhZGxlLXdyYXBwZXIuamFy77yI5LqM6L+b5Yi277yJ77yM6L+Z6YeM546w5Zy655Sf5oiQ77yM57uV5byA6L+Z5Liq6ZmQ5Yi2CiAgICAgICAgcnVuOiBncmFkbGUgd3JhcHBlciAtLWdyYWRsZS12ZXJzaW9uIDguOSAtLWRpc3RyaWJ1dGlvbi10eXBlIGJpbgoKICAgICAgLSBuYW1lOiDnvJbor5EgRGVidWcgQVBLCiAgICAgICAgcnVuOiAuL2dyYWRsZXcgYXNzZW1ibGVEZWJ1ZyAtLW5vLWRhZW1vbiAtLXN0YWNrdHJhY2UKCiAgICAgIC0gbmFtZTog6YeN5ZG95ZCNIEFQSwogICAgICAgIHJ1bjogY3AgYXBwL2J1aWxkL291dHB1dHMvYXBrL2RlYnVnL2FwcC1kZWJ1Zy5hcGsgYXBwL2J1aWxkL291dHB1dHMvYXBrL2RlYnVnL3FpbmdndWEtdjIuMy5hcGsKCiAgICAgIC0gbmFtZTog5LiK5LygIEFQSyDmnoTlu7rkuqfniakKICAgICAgICB1c2VzOiBhY3Rpb25zL3VwbG9hZC1hcnRpZmFjdEB2NAogICAgICAgIHdpdGg6CiAgICAgICAgICBuYW1lOiBxaW5nZ3VhLWFwawogICAgICAgICAgcGF0aDogYXBwL2J1aWxkL291dHB1dHMvYXBrL2RlYnVnL3FpbmdndWEtdjIuMy5hcGsKICAgICAgICAgIHJldGVudGlvbi1kYXlzOiA5MAo=
+name: 构建清瓜 APK
+
+# 触发时机：
+# 1. 手动点 "Run workflow"（推荐第一次用这个）
+# 2. 推送代码到 main / master 分支时自动构建
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取代码
+        uses: actions/checkout@v4
+
+      - name: 设置 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: 准备 Android SDK
+        # GitHub 的 ubuntu-latest 已预装 Android SDK，无需 setup-android 插件
+        # （该插件默认安装的 tools 包已被 Google 下架，会直接失败）
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: 设置 Gradle 8.9
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: 8.9
+
+      - name: 生成 Gradle Wrapper
+        # 工程里没有 gradle-wrapper.jar（二进制），这里现场生成，绕开这个限制
+        run: gradle wrapper --gradle-version 8.9 --distribution-type bin
+
+      - name: 编译 Debug APK
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: 重命名 APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/qinggua-v2.3.apk
+
+      - name: 上传 APK 构建产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: qinggua-apk
+          path: app/build/outputs/apk/debug/qinggua-v2.3.apk
+          retention-days: 90
