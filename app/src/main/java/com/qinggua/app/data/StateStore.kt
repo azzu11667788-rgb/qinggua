@@ -117,10 +117,18 @@ class StateStore(context: Context) {
 
     fun loadFilter(): FilterState = try {
         val o = JSONObject(prefs.getString(K_FILTER, "{}") ?: "{}")
+        // 兼容旧版只到月的 "ym" 字段，自动升级为年/月；新档优先
+        val legacy = if (o.isNull("ym")) null else o.optString("ym").split("-")
+        fun value(key: String, legacyIndex: Int?): Int? {
+            val n = o.optInt(key, 0)
+            return if (n > 0) n else legacyIndex?.let { legacy?.getOrNull(it)?.toIntOrNull() }
+        }
         FilterState(
             sortNewestFirst = if (o.has("sort")) o.getBoolean("sort") else true,
             bucketName = if (o.isNull("bucket")) null else o.optString("bucket"),
-            yearMonth = if (o.isNull("ym")) null else o.optString("ym")
+            year = value("year", 0),
+            month = value("month", 1),
+            day = value("day", null)
         )
     } catch (e: Exception) { FilterState() }
 
@@ -128,7 +136,9 @@ class StateStore(context: Context) {
         val o = JSONObject()
         o.put("sort", f.sortNewestFirst)
         o.put("bucket", f.bucketName)
-        o.put("ym", f.yearMonth)
+        o.put("year", f.year ?: 0)
+        o.put("month", f.month ?: 0)
+        o.put("day", f.day ?: 0)
         prefs.edit().putString(K_FILTER, o.toString()).apply()
     }
 

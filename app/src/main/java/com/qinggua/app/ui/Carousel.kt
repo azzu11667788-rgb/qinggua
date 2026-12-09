@@ -65,6 +65,7 @@ import com.qinggua.app.data.Bucket
 import com.qinggua.app.data.Lane
 import com.qinggua.app.data.MediaItem
 import com.qinggua.app.data.SwipeAction
+import com.qinggua.app.data.matchesDate
 import com.qinggua.app.util.Format
 import com.qinggua.app.util.ThumbnailCache
 import kotlinx.coroutines.launch
@@ -117,8 +118,7 @@ fun CarouselSession(
                 Lane.ALL -> true
             }
             val albumOk = filter.bucketName == null || item.bucketName == filter.bucketName
-            val ymOk = filter.yearMonth == null || Format.month(item.timeMs) == filter.yearMonth
-            laneOk && albumOk && ymOk
+            laneOk && albumOk && filter.matchesDate(item.timeMs)
         }
         list = if (filter.sortNewestFirst) list.sortedByDescending { it.timeMs }
                else list.sortedBy { it.timeMs }
@@ -139,6 +139,16 @@ fun CarouselSession(
     LaunchedEffect(undoSignal) {
         if (undoSignal > 0) {
             cursor = vm.cursor(lane).coerceAtMost(session.size)
+        }
+    }
+    // 换日期/相册/排序条件后从头开始，避免沿用旧光标导致新条件下看不到图；
+    // 首次进入不重置，保留原来的断点续整进度。
+    var lastFilter by remember { mutableStateOf(filter) }
+    LaunchedEffect(filter) {
+        if (filter != lastFilter) {
+            lastFilter = filter
+            cursor = 0
+            vm.setCursor(lane, 0)
         }
     }
 

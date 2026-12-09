@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -250,11 +251,17 @@ class MainActivity : FragmentActivity() {
                     Tab.SETTINGS -> SettingsScreen(vm, onBack = { tab = Tab.SWIPE })
                 }
 
+                // 覆盖页必须高于主页 banner（zIndex 10），
+                // 否则顶部栏会浮在筛选/待定页上方，挡住返回箭头，看起来"退不出去"。
                 if (showFilter) {
-                    FilterScreen(vm, onBack = { showFilter = false })
+                    Box(Modifier.fillMaxSize().zIndex(20f)) {
+                        FilterScreen(vm, onBack = { showFilter = false })
+                    }
                 }
                 if (showPending) {
-                    PendingScreen(vm, onBack = { showPending = false })
+                    Box(Modifier.fillMaxSize().zIndex(20f)) {
+                        PendingScreen(vm, onBack = { showPending = false })
+                    }
                 }
                 if (showHandbook) {
                     HandbookOverlay(onDismiss = { dismissHandbook() })

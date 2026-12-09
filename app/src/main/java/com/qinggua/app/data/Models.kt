@@ -70,12 +70,24 @@ data class UndoBatch(
     val description: String
 )
 
-/** 筛选条件 */
+/** 筛选条件：日期精确到日，逐级为 年 → 月 → 日 */
 data class FilterState(
     val sortNewestFirst: Boolean = true,
     val bucketName: String? = null,
-    val yearMonth: String? = null
+    val year: Int? = null,
+    val month: Int? = null,   // 1~12
+    val day: Int? = null      // 1~31
 )
+
+/** 日期条件匹配：只选年份时匹配整年，选到月/日时逐级收窄 */
+fun FilterState.matchesDate(timeMs: Long): Boolean {
+    if (year == null) return true
+    val cal = java.util.Calendar.getInstance().apply { timeInMillis = timeMs }
+    if (cal.get(java.util.Calendar.YEAR) != year) return false
+    if (month != null && cal.get(java.util.Calendar.MONTH) + 1 != month) return false
+    if (day != null && cal.get(java.util.Calendar.DAY_OF_MONTH) != day) return false
+    return true
+}
 
 /** 用户设置 */
 data class Settings(

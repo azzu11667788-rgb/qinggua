@@ -1,5 +1,6 @@
 package com.qinggua.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -35,15 +36,20 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.qinggua.app.data.AppViewModel
 
-/** 筛选页：排序 + 相册 + 日期 */
+/** 筛选页：日期（年 → 月 → 日）+ 相册 + 排序。日期放在最前面。 */
 @Composable
 fun FilterScreen(vm: AppViewModel, onBack: () -> Unit) {
+    // 系统返回键也能退出筛选页，避免只能点页面上的返回箭头
+    BackHandler(enabled = true) { onBack() }
+
     val f by vm.filter.collectAsState()
     val albums = vm.albums()
-    val months = vm.months()
+    val years = vm.years()
+    val months = if (f.year != null) vm.monthsOf(f.year!!) else emptyList()
+    val days = if (f.year != null && f.month != null) vm.daysOf(f.year!!, f.month!!) else emptyList()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("筛选", "筛选后只滑符合条件的照片") {
+        ScreenHeader("筛选", "日期可精确到某一天，选好后点完成") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }
@@ -55,6 +61,42 @@ fun FilterScreen(vm: AppViewModel, onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
+            SectionTitle("日期选图（年 → 月 → 日）")
+
+            Text("年份", color = C.Ink3, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+            FlowChips(
+                options = listOf<Pair<String, Int?>>("全部年份" to null) +
+                    years.map { y -> "${y}年" to (y as Int?) },
+                selected = f.year
+            ) { value ->
+                vm.updateFilter { it.copy(year = value, month = null, day = null) }
+            }
+
+            if (f.year != null) {
+                Spacer(Modifier.height(16.dp))
+                Text("月份", color = C.Ink3, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                FlowChips(
+                    options = listOf<Pair<String, Int?>>("全年" to null) +
+                        months.map { m -> "${m}月" to (m as Int?) },
+                    selected = f.month
+                ) { value ->
+                    vm.updateFilter { it.copy(month = value, day = null) }
+                }
+            }
+
+            if (f.year != null && f.month != null) {
+                Spacer(Modifier.height(16.dp))
+                Text("日期", color = C.Ink3, fontSize = 12.sp, modifier = Modifier.padding(bottom = 8.dp))
+                FlowChips(
+                    options = listOf<Pair<String, Int?>>("整月" to null) +
+                        days.map { d -> "${d}日" to (d as Int?) },
+                    selected = f.day
+                ) { value ->
+                    vm.updateFilter { it.copy(day = value) }
+                }
+            }
+
+            Spacer(Modifier.height(22.dp))
             SectionTitle("排序")
             Row {
                 Chip("最新在前", f.sortNewestFirst) {
@@ -68,17 +110,10 @@ fun FilterScreen(vm: AppViewModel, onBack: () -> Unit) {
 
             Spacer(Modifier.height(22.dp))
             SectionTitle("相册")
-            ChipFlow(
+            FlowChipsString(
                 options = listOf("全部" to null) + albums.map { it to it },
                 selected = f.bucketName
             ) { value -> vm.updateFilter { it.copy(bucketName = value) } }
-
-            Spacer(Modifier.height(22.dp))
-            SectionTitle("日期")
-            ChipFlow(
-                options = listOf("全部时间" to null) + months.map { it to it },
-                selected = f.yearMonth
-            ) { value -> vm.updateFilter { it.copy(yearMonth = value) } }
 
             Spacer(Modifier.height(32.dp))
             Box(
@@ -120,7 +155,24 @@ private fun Chip(text: String, active: Boolean, onClick: () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChipFlow(
+private fun FlowChips(
+    options: List<Pair<String, Int?>>,
+    selected: Int?,
+    onSelect: (Int?) -> Unit
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        options.forEach { (label, value) ->
+            Chip(label, selected == value) { onSelect(value) }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FlowChipsString(
     options: List<Pair<String, String?>>,
     selected: String?,
     onSelect: (String?) -> Unit

@@ -97,8 +97,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             val bucketOk = (_buckets.value[item.id] ?: Bucket.UNREVIEWED) == Bucket.UNREVIEWED
             val albumOk = f.bucketName == null || item.bucketName == f.bucketName
-            val ymOk = f.yearMonth == null || yearMonthOf(item.timeMs) == f.yearMonth
-            laneOk && bucketOk && albumOk && ymOk
+            laneOk && bucketOk && albumOk && f.matchesDate(item.timeMs)
         }
         list = if (f.sortNewestFirst) list.sortedByDescending { it.timeMs }
                else list.sortedBy { it.timeMs }
@@ -118,7 +117,28 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun bucketOf(id: Long): Bucket = _buckets.value[id] ?: Bucket.UNREVIEWED
 
     fun albums(): List<String> = MediaRepository.allBuckets(_all.value)
-    fun months(): List<String> = MediaRepository.yearMonths(_all.value)
+
+    /** 有照片的年份（降序），供筛选页逐级选择 */
+    fun years(): List<Int> = _all.value.map { dateParts(it.timeMs).first }
+        .distinct().sortedDescending()
+
+    /** 指定年份下有照片的月份（1~12，降序） */
+    fun monthsOf(year: Int): List<Int> = _all.value.map { dateParts(it.timeMs) }
+        .filter { it.first == year }.map { it.second }.distinct().sortedDescending()
+
+    /** 指定年月下有照片的日期（1~31，降序） */
+    fun daysOf(year: Int, month: Int): List<Int> = _all.value.map { dateParts(it.timeMs) }
+        .filter { it.first == year && it.second == month }
+        .map { it.third }.distinct().sortedDescending()
+
+    private fun dateParts(ms: Long): Triple<Int, Int, Int> {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+        return Triple(
+            cal.get(java.util.Calendar.YEAR),
+            cal.get(java.util.Calendar.MONTH) + 1,
+            cal.get(java.util.Calendar.DAY_OF_MONTH)
+        )
+    }
 
     // ---------- 光标（断点） ----------
 
@@ -242,13 +262,4 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         store.saveFilter(next)
     }
 
-    // ---------- 工具 ----------
-
-    private fun yearMonthOf(ms: Long): String {
-        val cal = java.util.Calendar.getInstance().apply { timeInMillis = ms }
-        return "%04d-%02d".format(
-            cal.get(java.util.Calendar.YEAR),
-            cal.get(java.util.Calendar.MONTH) + 1
-        )
-    }
 }
