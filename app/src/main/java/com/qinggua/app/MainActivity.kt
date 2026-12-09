@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.qinggua.app.data.AppViewModel
+import com.qinggua.app.data.Bucket
 import com.qinggua.app.data.Lane
 import com.qinggua.app.ui.C
 import com.qinggua.app.ui.FilterScreen
@@ -223,7 +224,13 @@ class MainActivity : FragmentActivity() {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
-                BottomBar(current = tab, onSelect = { tab = it })
+                val buckets by vm.buckets.collectAsState()
+                val counts = mapOf(
+                    Tab.KEPT to buckets.values.count { it == Bucket.KEPT },
+                    Tab.PENDING to buckets.values.count { it == Bucket.PENDING },
+                    Tab.TRASH to buckets.values.count { it == Bucket.TRASH }
+                )
+                BottomBar(current = tab, counts = counts, onSelect = { tab = it })
             },
             containerColor = C.Page
         ) { padding ->
@@ -264,7 +271,7 @@ class MainActivity : FragmentActivity() {
     }
 
     @Composable
-    private fun BottomBar(current: Tab, onSelect: (Tab) -> Unit) {
+    private fun BottomBar(current: Tab, counts: Map<Tab, Int>, onSelect: (Tab) -> Unit) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -274,17 +281,36 @@ class MainActivity : FragmentActivity() {
         ) {
             Tab.values().forEach { tab ->
                 val active = tab == current
+                val count = counts[tab] ?: 0
                 Column(
                     modifier = Modifier
                         .clickable { onSelect(tab) }
                         .padding(horizontal = 8.dp, vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Icon(
-                        tab.icon, tab.label,
-                        tint = if (active) C.Keep else C.Ink3,
-                        modifier = Modifier.size(22.dp)
-                    )
+                    Box {
+                        Icon(
+                            tab.icon, tab.label,
+                            tint = if (active) C.Keep else C.Ink3,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        if (count > 0) {
+                            Text(
+                                if (count > 99) "99+" else count.toString(),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .offset(x = 8.dp, y = (-6).dp)
+                                    .background(
+                                        if (active) C.Keep else C.Ink3,
+                                        androidx.compose.foundation.shape.RoundedCornerShape(8.dp)
+                                    )
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(3.dp))
                     Text(
                         tab.label,

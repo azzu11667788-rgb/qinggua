@@ -112,9 +112,9 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 ChoiceRow(
                     "删除特效",
                     currentLabel = when (s.deleteEffect) {
-                        1 -> "图片飞出"; 2 -> "金色碎裂"; else -> "火箭升空"
+                        1 -> "图片飞出"; 2 -> "金色碎裂"; 3 -> "缓速飞出"; else -> "火箭升空"
                     },
-                    listOf("火箭升空" to 0, "图片飞出" to 1, "金色碎裂" to 2)
+                    listOf("火箭升空" to 0, "图片飞出" to 1, "金色碎裂" to 2, "缓速飞出" to 3)
                 ) { _, value ->
                     vm.updateSettings { it.copy(deleteEffect = value as Int) }
                 }
