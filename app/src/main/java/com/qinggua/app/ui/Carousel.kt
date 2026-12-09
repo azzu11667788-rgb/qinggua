@@ -46,11 +46,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -80,7 +77,7 @@ import kotlin.random.Random
  * 转盘式整理：三张同屏（中间大、左右各露半张），手势连续翻页。
  * - 左滑：推进到下一张，当前这张默认保留
  * - 右滑：回看上一张，不改变分类、不计数
- * - 上滑：删除（小火箭发射飞出 + 金色碎片）
+ * - 上滑：删除（按所选特效播放，飞出卡为独立覆盖层，绝不污染中间卡）
  * - 下滑：待定
  * 单向推进：只有 UNREVIEWED 的项被分类，回看已处理项不会重复计数。
  */
@@ -98,20 +95,19 @@ fun CarouselSession(
     val all by vm.all.collectAsState()
     val buckets by vm.buckets.collectAsState()
     val filter by vm.filter.collectAsState()
-    // 读取以订阅变化：分类后中间卡/进度即时刷新
     val allSize = all.size
     val bucketsSize = buckets.size
 
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
     val screenPx = with(density) { configuration.screenWidthDp.dp.toPx() }
-    val cardStep = screenPx * 0.62f
+    val cardStep = screenPx * 0.50f              // 卡片间距收紧，左右露出更少
     val threshold = screenPx * sensitivity
-    // 顶部 banner（入口栏+进度栏）约占 100dp，卡片在剩余空间居中会偏下；统一上移补偿
-    val centerLiftPx = with(density) { 46.dp.toPx() }
+    // banner 占据顶部，卡片整体下移补偿，使中间卡落在可视区正中
+    val centerLiftPx = with(density) { (-22).dp.toPx() }
+    val flightPx = with(density) { configuration.screenHeightDp.dp.toPx() * 1.35f }
     val scope = rememberCoroutineScope()
 
-    // 本次会话的浏览列表：所有符合入口/筛选的项（含已分类），保证可回看
     val session = remember(all, lane, filter) {
         var list = all.filter { item ->
             val laneOk = when (lane) {
@@ -138,31 +134,36 @@ fun CarouselSession(
 
     val page = remember { Animatable(0f) }
     val vert = remember { Animatable(0f) }
-    // 绘制真值：拖动时直接写（零重组，graphicsLayer 绘制阶段读取），动画时由 lambda 回写
     var pageVal by remember { mutableFloatStateOf(0f) }
     var vertVal by remember { mutableFloatStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
-    var flying by remember { mutableStateOf(false) }   // 删除：飞出的那张卡 + 火箭
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
-    // 删除动画进度：0→1 同时驱动旧卡飞出和火箭飞出；下一张并行滑入
-    val flight = remember { Animatable(0f) }
-    var flightVal by remember { mutableFloatStateOf(0f) }
-    val flightPx = with(density) { configuration.screenHeightDp.dp.toPx() * 1.25f }
 
-    // 金色碎片：固定最多 2 份并发。快速连删时新碎片数量略增，但槽位只轮转复用
+    // 飞出的卡：独立覆盖层，每个实例自带动画状态，播完自动移除
+    val flyers = remember { mutableStateListOf<Flyer>() }
+    // 金粉爆裂：最多 3 份并发
     val bursts = remember { mutableStateListOf<ShardBurst>() }
-    var burstSeq by remember { mutableLongStateOf(0L) }
+    // 功德+1：多条独立叠加
+    val merits = remember { mutableStateListOf<MeritItem>() }
+    var seq by remember { mutableLongStateOf(0L) }
     var lastBurstAt by remember { mutableLongStateOf(0L) }
 
-    fun spawnBurst() {
+    fun spawnBurst(effect: Int) {
+        val base = when (effect) {
+            0 -> 18      // 火箭升空：少量金粉点缀
+            2 -> 56      // 金色碎裂：大量金粉
+            3 -> 12      // 缓速飞出：极少金粉
+            else -> 0    // 图片飞出 / 功德+1：无碎片，保证特效差异
+        }
+        if (base == 0) return
         val now = android.os.SystemClock.elapsedRealtime()
-        val rapid = now - lastBurstAt < 900L           // 900ms 内再次删除视为快速连删
-        val count = if (rapid) 26 else 18              // 金光碎片，连删时略增
+        val rapid = now - lastBurstAt < 900L
         lastBurstAt = now
-        burstSeq += 1
-        bursts.add(ShardBurst(burstSeq, count))
-        while (bursts.size > 2) bursts.removeAt(0)     // 最多同时 2 份
+        val count = if (rapid) (base * 1.25f).toInt() else base
+        seq += 1
+        bursts.add(ShardBurst(seq, count, effect))
+        while (bursts.size > 3) bursts.removeAt(0)
     }
 
     val canSwipe = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
@@ -170,9 +171,8 @@ fun CarouselSession(
     val prev = session.getOrNull(cursor - 1)
     val cur = session.getOrNull(cursor)
     val next = session.getOrNull(cursor + 1)
-    val remaining = session.count { vm.bucketOf(it.id) == Bucket.UNREVIEWED }
-    val keptCount = session.count { vm.bucketOf(it.id) == Bucket.KEPT }
     bucketsSize
+    allSize
 
     fun advance(action: SwipeAction) {
         val item = session.getOrNull(cursor) ?: return
@@ -197,7 +197,7 @@ fun CarouselSession(
             .pointerInput(canSwipe, session.size, cursor) {
                 detectDragGestures(
                     onDrag = { change, amount ->
-                        if (!canSwipe || busy || flying) return@detectDragGestures
+                        if (!canSwipe || busy) return@detectDragGestures
                         change.consume()
                         dragX += amount.x
                         dragY += amount.y
@@ -209,55 +209,56 @@ fun CarouselSession(
                     },
                     onDragEnd = {
                         scope.launch {
-                            if (!canSwipe || busy || flying) {
+                            if (!canSwipe || busy) {
                                 dragX = 0f; dragY = 0f
-                                page.snapTo(0f); pageVal = 0f; vert.snapTo(0f); vertVal = 0f
+                                page.snapTo(0f); pageVal = 0f
+                                vert.snapTo(0f); vertVal = 0f
                                 return@launch
                             }
                             when {
                                 abs(dragX) > abs(dragY) && dragX < -threshold -> {
                                     busy = true
-                                    page.animateTo(1f, tween(320, easing = FastOutSlowInEasing)) { pageVal = value }
+                                    page.animateTo(1f, tween(280, easing = FastOutSlowInEasing)) { pageVal = value }
                                     advance(SwipeAction.KEEP)
                                     page.snapTo(0f); pageVal = 0f
                                     busy = false
                                 }
                                 abs(dragX) > abs(dragY) && dragX > threshold -> {
                                     busy = true
-                                    page.animateTo(-1f, tween(320, easing = FastOutSlowInEasing)) { pageVal = value }
+                                    page.animateTo(-1f, tween(280, easing = FastOutSlowInEasing)) { pageVal = value }
                                     goBack()
                                     page.snapTo(0f); pageVal = 0f
                                     busy = false
                                 }
                                 abs(dragY) > abs(dragX) && dragY < -threshold -> {
-                                    // 删除：碎片爆开 + 按所选特效飞出，下一张同步滑入，一气呵成
+                                    // 删除：飞出卡交给独立覆盖层，列表只做 280ms 翻页，立即可以继续操作
                                     busy = true
-                                    flying = true
-                                    spawnBurst()
-                                    // 图片飞出类需要更长距离/时间；火箭/碎裂用较短时长
-                                    val flyOut = deleteEffect == 1 || deleteEffect == 3
-                                    val duration = if (flyOut) 760 else 620
-                                    val flightJob = launch {
-                                        flight.animateTo(1f, tween(duration, easing = FastOutSlowInEasing)) { flightVal = value }
+                                    val item = session.getOrNull(cursor)
+                                    if (item != null) {
+                                        seq += 1
+                                        flyers.add(Flyer(seq, item, deleteEffect))
+                                        spawnBurst(deleteEffect)
+                                        if (deleteEffect == 4) {
+                                            seq += 1
+                                            merits.add(MeritItem(seq, ((seq % 3) - 1) * 58f))
+                                            while (merits.size > 8) merits.removeAt(0)
+                                        }
                                     }
-                                    page.animateTo(1f, tween(duration, easing = FastOutSlowInEasing)) { pageVal = value }
-                                    flightJob.join()
+                                    page.animateTo(1f, tween(280, easing = FastOutSlowInEasing)) { pageVal = value }
                                     advance(SwipeAction.TRASH)
                                     page.snapTo(0f); pageVal = 0f
-                                    flight.snapTo(0f); flightVal = 0f
-                                    flying = false
                                     busy = false
                                 }
                                 abs(dragY) > abs(dragX) && dragY > threshold -> {
                                     busy = true
-                                    vert.animateTo(cardStep * 1.3f, tween(280, easing = FastOutSlowInEasing)) { vertVal = value }
+                                    vert.animateTo(cardStep * 1.3f, tween(260, easing = FastOutSlowInEasing)) { vertVal = value }
                                     advance(SwipeAction.PENDING)
                                     vert.snapTo(0f); vertVal = 0f
                                     busy = false
                                 }
                                 else -> {
-                                    page.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) { pageVal = value }
-                                    vert.animateTo(0f, tween(240, easing = FastOutSlowInEasing)) { vertVal = value }
+                                    page.animateTo(0f, tween(200, easing = FastOutSlowInEasing)) { pageVal = value }
+                                    vert.animateTo(0f, tween(200, easing = FastOutSlowInEasing)) { vertVal = value }
                                 }
                             }
                             dragX = 0f; dragY = 0f
@@ -265,8 +266,8 @@ fun CarouselSession(
                     },
                     onDragCancel = {
                         scope.launch {
-                            page.animateTo(0f, tween(200)) { pageVal = value }
-                            vert.animateTo(0f, tween(200)) { vertVal = value }
+                            page.animateTo(0f, tween(180)) { pageVal = value }
+                            vert.animateTo(0f, tween(180)) { vertVal = value }
                             dragX = 0f; dragY = 0f
                         }
                     }
@@ -277,12 +278,11 @@ fun CarouselSession(
             CarouselEmpty(onFilter = { vm.notify("可以点右上角筛选换个条件") })
             return@Box
         }
-        // 左右半露的卡（静帧）
         prev?.let { item ->
             key("p_${item.id}") {
                 CarouselCard(
-                    item = item, slot = -1, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
-                    isCenter = false, centerLiftPx = centerLiftPx,
+                    item = item, slot = -1, pageProvider = { pageVal }, vertProvider = { vertVal },
+                    cardStepPx = cardStep, isCenter = false, centerLiftPx = centerLiftPx,
                     videoAutoPlay = false, onRequestLandscape = {}
                 )
             }
@@ -290,47 +290,63 @@ fun CarouselSession(
         next?.let { item ->
             key("n_${item.id}") {
                 CarouselCard(
-                    item = item, slot = 1, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
-                    isCenter = false, centerLiftPx = centerLiftPx,
+                    item = item, slot = 1, pageProvider = { pageVal }, vertProvider = { vertVal },
+                    cardStepPx = cardStep, isCenter = false, centerLiftPx = centerLiftPx,
                     videoAutoPlay = false, onRequestLandscape = {}
                 )
             }
         }
         key("c_${cur.id}") {
             CarouselCard(
-                item = cur, slot = 0, pageProvider = { pageVal }, vertProvider = { vertVal }, cardStepPx = cardStep,
-                isCenter = true, centerLiftPx = centerLiftPx,
-                flightProvider = { flightVal }, flightDistancePx = flightPx, deleteEffect = deleteEffect,
+                item = cur, slot = 0, pageProvider = { pageVal }, vertProvider = { vertVal },
+                cardStepPx = cardStep, isCenter = true, centerLiftPx = centerLiftPx,
                 videoAutoPlay = videoAutoPlay, onRequestLandscape = { onRequestLandscape(cur) }
             )
         }
 
-        // 火箭只在"火箭升空"特效显示；图片飞出/金色碎裂不显示火箭
-        if (flying && deleteEffect == 0) RocketFly(
-            model = rocketModel,
-            progressProvider = { flightVal },
-            flightPx = flightPx,
-            centerLiftPx = centerLiftPx,
-            modifier = Modifier.fillMaxSize()
-        )
-        // 金色碎片：每份独立播放 1.5 秒后自动移除，最多 2 份并发
+        // 飞出的卡 + 火箭：完全独立的层，不读取 page/flight 之外的任何会话状态
+        flyers.forEach { flyer ->
+            key("flyer_${flyer.id}") {
+                FlyingOverlay(
+                    item = flyer.item,
+                    effect = flyer.effect,
+                    rocketModel = rocketModel,
+                    centerLiftPx = centerLiftPx,
+                    flightPx = flightPx,
+                    onDone = { flyers.removeAll { it.id == flyer.id } }
+                )
+            }
+        }
+        // 金粉
         bursts.forEach { burst ->
             key("burst_${burst.id}") {
                 GoldShardBurst(
                     count = burst.count,
                     seed = burst.id,
+                    effect = burst.effect,
                     centerLiftPx = centerLiftPx,
                     modifier = Modifier.fillMaxSize(),
                     onDone = { bursts.removeAll { it.id == burst.id } }
                 )
             }
         }
+        // 功德+1（多条叠加）
+        merits.forEach { m ->
+            key("merit_${m.id}") {
+                MeritPopup(
+                    offsetDp = m.offsetDp,
+                    onDone = { merits.removeAll { it.id == m.id } }
+                )
+            }
+        }
     }
 }
 
-/** 一份碎片爆炸：id 决定随机形态 */
-private data class ShardBurst(val id: Long, val count: Int)
+private data class Flyer(val id: Long, val item: MediaItem, val effect: Int)
+private data class ShardBurst(val id: Long, val count: Int, val effect: Int)
+private data class MeritItem(val id: Long, val offsetDp: Float)
 
+/** 普通卡片：只受左右/上下翻页驱动，与删除特效完全解耦 */
 @Composable
 private fun CarouselCard(
     item: MediaItem,
@@ -341,9 +357,6 @@ private fun CarouselCard(
     isCenter: Boolean,
     videoAutoPlay: Boolean,
     onRequestLandscape: () -> Unit,
-    flightProvider: () -> Float = { 0f },
-    flightDistancePx: Float = 0f,
-    deleteEffect: Int = 0,
     centerLiftPx: Float = 0f
 ) {
     val context = LocalContext.current
@@ -357,58 +370,25 @@ private fun CarouselCard(
         playing = isCenter && item.isVideo && videoAutoPlay
     }
 
-    val cardW = 0.62f
+    val cardW = 0.74f
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
                 val p = pageProvider()
-                val f = flightProvider()
                 val baseX = when (slot) {
                     0 -> -p
                     1 -> 1f - p
                     else -> -1f - p
                 }
-                // 删除时中间卡按特效飞出；左右卡仍随 page 平移
-                var flyX = 0f
-                var flyY = 0f
-                var flyRot = 0f
-                var shrink = 1f
-                var fade = 1f
-                if (isCenter && f > 0f) {
-                    when (deleteEffect) {
-                        1 -> { // 图片飞出：斜向右上匀速飞出并旋转
-                            val a = f * f
-                            flyX = a * flightDistancePx * 1.3f
-                            flyY = -a * flightDistancePx * 1.5f
-                            flyRot = f * 26f
-                            fade = (1f - f).coerceIn(0f, 1f)
-                        }
-                        2 -> { // 金色碎裂：原地快速缩小淡出，交给碎片接管
-                            shrink = 1f - f * 0.85f
-                            fade = (1f - f * 1.6f).coerceIn(0f, 1f)
-                        }
-                        3 -> { // 图片先慢后快飞出：笔直向上三次曲线加速，先几乎不动再猛地飞出屏幕
-                            val a = f * f * f
-                            flyY = -a * flightDistancePx * 1.7f
-                            shrink = 1f - a * 0.25f
-                            fade = (1f - a).coerceIn(0f, 1f)
-                        }
-                        else -> { // 火箭升空：笔直上飞淡出
-                            val a = f * f * f
-                            flyY = -a * flightDistancePx
-                            fade = (1f - f).coerceIn(0f, 1f)
-                        }
-                    }
-                }
-                translationX = if (isCenter && f > 0f) flyX else baseX * cardStepPx
-                translationY = (if (slot == 0) vertProvider() + flyY else 0f) - centerLiftPx
-                rotationZ = if (isCenter && f > 0f) flyRot else 0f
+                translationX = baseX * cardStepPx
+                translationY = (if (slot == 0) vertProvider() else 0f) - centerLiftPx
+                rotationZ = 0f
                 val dist = abs(baseX).coerceAtMost(1.3f)
-                val s = (1f - dist * 0.20f) * shrink
+                val s = 1f - dist * 0.14f
                 scaleX = s
                 scaleY = s
-                alpha = (1f - dist * 0.32f) * fade
+                alpha = 1f - dist * 0.26f
             },
         contentAlignment = Alignment.Center
     ) {
@@ -471,7 +451,108 @@ private fun CarouselCard(
 }
 
 /** 卡片高度（dp） */
-private val MAX_H = 430.dp
+private val MAX_H = 500.dp
+
+/**
+ * 删除时飞出的那张卡：独立实例、独立动画、播完移除。
+ * 五种特效各自有明显不同的运动轨迹：
+ * 0 火箭升空（火箭 + 少量金粉）/ 1 图片飞出 / 2 金色碎裂 / 3 缓速飞出 / 4 功德+1
+ */
+@Composable
+private fun FlyingOverlay(
+    item: MediaItem,
+    effect: Int,
+    rocketModel: Any,
+    centerLiftPx: Float,
+    flightPx: Float,
+    onDone: () -> Unit
+) {
+    val context = LocalContext.current
+    val progress = remember { Animatable(0f) }
+    var p by remember { mutableFloatStateOf(0f) }
+    val duration = when (effect) {
+        1 -> 520       // 图片飞出：干脆利落
+        2 -> 380       // 金色碎裂：瞬间瓦解
+        3 -> 900       // 缓速飞出：先慢后快
+        4 -> 440       // 功德+1：原地淡出
+        else -> 760    // 火箭升空
+    }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(duration, easing = LinearEasing)) { p = value }
+        onDone()
+    }
+
+    val stillModel = remember(item) {
+        if (item.isVideo) (ThumbnailCache.get(item) ?: item.uri) else item.uri
+    }
+    val imageLoader = remember { ThumbnailCache.imageLoader(context) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                val f = p
+                when (effect) {
+                    1 -> { // 斜向右上加速飞出 + 旋转
+                        val a = f * f
+                        translationX = a * 950f
+                        translationY = -a * 1150f - centerLiftPx
+                        rotationZ = a * 40f
+                        alpha = (1f - a).coerceIn(0f, 1f)
+                    }
+                    2 -> { // 原地快速碎裂消失，交给金粉
+                        val a = f * f
+                        scaleX = 1f - a * 0.92f
+                        scaleY = 1f - a * 0.92f
+                        alpha = (1f - f * 2.2f).coerceIn(0f, 1f)
+                        translationY = -centerLiftPx
+                    }
+                    3 -> { // 笔直向上，先慢后快（三次曲线）
+                        val a = f * f * f
+                        translationY = -a * 1700f - centerLiftPx
+                        alpha = (1f - a).coerceIn(0f, 1f)
+                    }
+                    4 -> { // 功德+1：原地淡出微缩
+                        alpha = (1f - f * 1.5f).coerceIn(0f, 1f)
+                        scaleX = 1f - f * 0.14f
+                        scaleY = 1f - f * 0.14f
+                        translationY = -centerLiftPx
+                    }
+                    else -> { // 火箭升空：卡片随火箭上飞淡出
+                        val a = f * f * f
+                        translationY = -a * 1300f - centerLiftPx
+                        alpha = (1f - f).coerceIn(0f, 1f)
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth(0.74f)
+                .height(MAX_H)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color(0xFF141414))
+        ) {
+            AsyncImage(
+                model = stillModel,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                imageLoader = imageLoader,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+        if (effect == 0) {
+            RocketFly(
+                model = rocketModel,
+                progressProvider = { p },
+                flightPx = flightPx,
+                centerLiftPx = centerLiftPx,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+}
 
 @Composable
 private fun CarouselEmpty(onFilter: () -> Unit) {
@@ -489,7 +570,7 @@ private fun CarouselEmpty(onFilter: () -> Unit) {
                     .background(C.KeepBg, RoundedCornerShape(10.dp))
                     .padding(horizontal = 18.dp, vertical = 10.dp)
             ) {
-                Text("查看筛选", color = C.Keep, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Text("查看筛选", color = C.Keep, fontSize = 13.sp)
             }
         }
     }
@@ -498,7 +579,6 @@ private fun CarouselEmpty(onFilter: () -> Unit) {
 /**
  * 删除火箭：箭头笔直朝上，先慢后快加速升空（自带尾焰抖动动画）。
  * 内置素材本身是斜 45°，整体旋转 -45° 让箭头指正上方、尾焰在正下方。
- * 内置素材用 painterResource 同步加载，杜绝异步解码导致动画跑完图才出来的问题。
  */
 @Composable
 fun RocketFly(
@@ -508,7 +588,6 @@ fun RocketFly(
     centerLiftPx: Float = 0f,
     modifier: Modifier = Modifier
 ) {
-    // 尾焰持续抖动：火箭自带动画效果
     val flame by rememberInfiniteTransition(label = "flame").animateFloat(
         initialValue = 0.72f,
         targetValue = 1.18f,
@@ -519,10 +598,9 @@ fun RocketFly(
     Box(
         modifier = modifier.graphicsLayer {
             val p = progressProvider().coerceIn(0f, 1f)
-            // 0~0.16 点火：原地由小到大；0.16~1 笔直向上
             val launch = ((p - 0.16f) / 0.84f).coerceIn(0f, 1f)
-            val accel = launch * launch * launch      // 三次曲线：先慢后快更明显
-            translationX = 0f                        // 笔直：不横移
+            val accel = launch * launch * launch
+            translationX = 0f
             translationY = -accel * flightPx - centerLiftPx
             val pop = if (p < 0.16f) 0.6f + (p / 0.16f) * 0.4f else 1f
             val s = pop * (0.95f + accel * 0.16f)
@@ -533,9 +611,7 @@ fun RocketFly(
         },
         contentAlignment = Alignment.Center
     ) {
-        // 火箭整体容器：图片单独旋转 -45° 让机头朝正上；尾焰独立放正下方不跟着转
         Box(modifier = Modifier.size(196.dp), contentAlignment = Alignment.Center) {
-            // 尾焰（正下方居中）
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -548,7 +624,6 @@ fun RocketFly(
                         )
                     )
             )
-            // 火箭本体：Int=内置同步加载，String=远程文件异步加载；旋转 -45° 转正箭头
             if (model is Int) {
                 Image(
                     painter = painterResource(model),
@@ -569,86 +644,109 @@ fun RocketFly(
 }
 
 /**
- * 金色碎片爆开：删除瞬间从卡片中心炸开少量金色碎片，飘荡 1.5 秒后消失。
- * 每份独立播放，最多同时 2 份由外层槽位控制。
+ * 金粉爆裂：细密、高亮、带光晕和高频闪烁的金色粉尘。
+ * 碎裂特效（effect=2）数量多、范围大；其余特效少量点缀。
  */
 @Composable
 fun GoldShardBurst(
     count: Int,
     seed: Long,
+    effect: Int,
     centerLiftPx: Float = 0f,
     modifier: Modifier = Modifier,
     onDone: () -> Unit
 ) {
     val progress = remember { Animatable(0f) }
+    val life = if (effect == 2) 1900 else 1400
     LaunchedEffect(seed) {
-        progress.animateTo(1f, tween(1500, easing = LinearEasing))
+        progress.animateTo(1f, tween(life, easing = LinearEasing))
         onDone()
     }
-    // 用 seed 生成确定性碎片参数，重组不会抖动
-    val shards = remember(count, seed) {
+    val shards = remember(count, seed, effect) {
         val rnd = Random(seed)
         val golds = listOf(
-            Color(0xFFFFF176), Color(0xFFFFD54F), Color(0xFFFFC107),
-            Color(0xFFFFB300), Color(0xFFFFE082), Color(0xFFFFF59D)
+            Color(0xFFFFFDE7), Color(0xFFFFF59D), Color(0xFFFFE082),
+            Color(0xFFFFD54F), Color(0xFFFFC107), Color(0xFFFFB300)
         )
+        val spread = if (effect == 2) 1.35f else 1f
         List(count) {
             Shard(
                 angle = rnd.nextFloat() * 2f * PI.toFloat(),
-                speed = 130f + rnd.nextFloat() * 300f,       // px/s 基准
-                size = 9f + rnd.nextFloat() * 13f,            // px
-                spin = (rnd.nextFloat() - 0.5f) * 460f,       // 度/秒
+                speed = (110f + rnd.nextFloat() * 330f) * spread,
+                size = 2.5f + rnd.nextFloat() * 4.5f,           // 细粉
+                phase = rnd.nextFloat() * 6.28f,
                 color = golds[rnd.nextInt(golds.size)]
             )
         }
     }
     Canvas(modifier = modifier.graphicsLayer {
-        // 前 70% 基本全亮，后 30% 渐隐
-        alpha = if (progress.value < 0.7f) 1f else ((1f - progress.value) / 0.3f).coerceIn(0f, 1f)
+        alpha = if (progress.value < 0.62f) 1f else ((1f - progress.value) / 0.38f).coerceIn(0f, 1f)
     }) {
         val cx = size.width / 2f
-        val cy = size.height / 2f - centerLiftPx      // 对齐卡片中心
-        val t = progress.value * 1.5f                 // 秒
-
-        // 爆炸瞬间的金色闪光（前 0.22 秒），增强"炸开"可见性
-        if (t < 0.22f) {
-            val k = t / 0.22f
+        val cy = size.height / 2f - centerLiftPx
+        val t = progress.value * (life / 1000f)
+        // 爆开瞬间的柔光
+        if (t < 0.24f) {
+            val k = t / 0.24f
             drawCircle(
-                color = Color(0xFFFFE082).copy(alpha = (1f - k) * 0.55f),
-                radius = 30f + k * 150f,
+                color = Color(0xFFFFE082).copy(alpha = (1f - k) * 0.42f),
+                radius = 24f + k * 170f,
                 center = Offset(cx, cy)
             )
         }
-
         shards.forEachIndexed { index, sh ->
-            val px = cx + cos(sh.angle) * sh.speed * t
-            val py = cy + sin(sh.angle) * sh.speed * t + 260f * t * t   // 重力下坠
-            // 闪烁：每片按不同相位呼吸，营造金光闪闪
-            val twinkle = 0.55f + 0.45f * abs(sin(t * 9f + index * 1.7f))
-            // 金光光晕：碎片中心一层柔和的发光圆，营造金光闪闪
+            val damp = 1f - t * 0.28f                    // 空气阻尼
+            val px = cx + cos(sh.angle) * sh.speed * t * damp
+            val py = cy + sin(sh.angle) * sh.speed * t * damp + 210f * t * t   // 重力
+            // 高频闪烁：金光闪闪
+            val twinkle = 0.32f + 0.68f * abs(sin(t * 13f + sh.phase + index * 0.37f))
             drawCircle(
-                color = sh.color.copy(alpha = 0.28f * twinkle),
-                radius = sh.size * 1.7f,
+                color = sh.color.copy(alpha = 0.20f * twinkle),
+                radius = sh.size * 2.8f,
                 center = Offset(px, py)
             )
-            // 关键修复：先平移到碎片中心，再绕局部原点自转，避免绕屏幕原点把碎片甩飞
-            translate(left = px, top = py) {
-                rotate(degrees = sh.spin * t) {
-                    // 高光芯：更亮的细芯
-                    drawRect(
-                        color = Color(0xFFFFFFF3).copy(alpha = 0.85f * twinkle),
-                        topLeft = Offset(-sh.size / 2f, -sh.size / 2f),
-                        size = Size(sh.size * 0.45f, sh.size * 0.30f)
-                    )
-                    // 碎片本体
-                    drawRect(
-                        color = sh.color.copy(alpha = 0.6f + 0.4f * twinkle),
-                        topLeft = Offset(-sh.size / 2f, -sh.size / 2f),
-                        size = Size(sh.size, sh.size * 0.62f)
-                    )
-                }
-            }
+            drawCircle(
+                color = sh.color.copy(alpha = 0.80f * twinkle),
+                radius = sh.size,
+                center = Offset(px, py)
+            )
+            drawCircle(
+                color = Color(0xFFFFFFFB).copy(alpha = 0.92f * twinkle),
+                radius = sh.size * 0.42f,
+                center = Offset(px, py)
+            )
         }
+    }
+}
+
+/** 功德+1：从卡片上方飘出，多次删除各自独立叠加 */
+@Composable
+private fun MeritPopup(offsetDp: Float, onDone: () -> Unit) {
+    val progress = remember { Animatable(0f) }
+    var p by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, tween(1250, easing = LinearEasing)) { p = value }
+        onDone()
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationY = -p * 110f
+                val grow = (p / 0.22f).coerceAtMost(1f)
+                scaleX = 0.82f + grow * 0.18f
+                scaleY = 0.82f + grow * 0.18f
+                alpha = if (p < 0.12f) p / 0.12f else ((1f - p) / 0.88f).coerceIn(0f, 1f)
+            },
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Text(
+            text = "功德 +1",
+            color = Color(0xFFFFD54F),
+            fontSize = 34.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.offset(y = 168.dp + offsetDp.dp)
+        )
     }
 }
 
@@ -656,6 +754,6 @@ private data class Shard(
     val angle: Float,
     val speed: Float,
     val size: Float,
-    val spin: Float,
+    val phase: Float,
     val color: Color
 )

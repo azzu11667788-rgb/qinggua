@@ -107,24 +107,26 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(20.dp))
-            // 删除特效：火箭升空 / 图片飞出屏幕 / 金色碎裂
+            // 删除特效 + 火箭合并为一个设置项：先选特效，再选该特效用的火箭
             SettingsCard {
                 ChoiceRow(
                     "删除特效",
                     currentLabel = when (s.deleteEffect) {
-                        1 -> "图片飞出"; 2 -> "金色碎裂"; 3 -> "缓速飞出"; else -> "火箭升空"
+                        1 -> "图片飞出"; 2 -> "金色碎裂"; 3 -> "缓速飞出"; 4 -> "功德+1"; else -> "火箭升空"
                     },
-                    listOf("火箭升空" to 0, "图片飞出" to 1, "金色碎裂" to 2, "缓速飞出" to 3)
+                    listOf(
+                        "火箭升空" to 0, "图片飞出" to 1, "金色碎裂" to 2,
+                        "缓速飞出" to 3, "功德+1" to 4
+                    )
                 ) { _, value ->
                     vm.updateSettings { it.copy(deleteEffect = value as Int) }
                 }
-            }
-
-            Spacer(Modifier.height(20.dp))
-            // 删除火箭选择：内置 + 以后从远端清单下载的都在这里
-            SettingsCard {
-                RocketPicker(vm, s.rocketId) { id ->
-                    vm.updateSettings { it.copy(rocketId = id) }
+                // 只有火箭升空特效才显示火箭样式选择
+                if (s.deleteEffect == 0) {
+                    Divider()
+                    RocketPicker(vm, s.rocketId) { id ->
+                        vm.updateSettings { it.copy(rocketId = id) }
+                    }
                 }
                 Divider()
                 val version by vm.assets.catalogVersion.collectAsState()
@@ -220,20 +222,24 @@ private fun ChoiceRow(
             Text(currentLabel, color = C.Ink3, fontSize = 12.sp)
         }
         Spacer(Modifier.height(10.dp))
-        Row {
-            options.forEach { (label, value) ->
-                val active = label == currentLabel
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (active) C.KeepBg else C.Page)
-                        .clickable { onPick(label, value as Any) }
-                        .padding(horizontal = 14.dp, vertical = 8.dp)
-                ) {
-                    Text(label, color = if (active) C.Keep else C.Ink2, fontSize = 12.sp)
+        // 每行最多 3 项，超出自动换行，避免选项多时挤出屏幕
+        options.chunked(3).forEach { rowItems ->
+            Row {
+                rowItems.forEach { (label, value) ->
+                    val active = label == currentLabel
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (active) C.KeepBg else C.Page)
+                            .clickable { onPick(label, value as Any) }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(label, color = if (active) C.Keep else C.Ink2, fontSize = 12.sp)
+                    }
+                    Spacer(Modifier.width(8.dp))
                 }
-                Spacer(Modifier.width(8.dp))
             }
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

@@ -87,5 +87,5 @@ data class Settings(
     val themeMode: Int = 0,  // 0=跟随系统 1=浅色 2=夜间
     val handbookSeen: Boolean = false,  // 是否看过手势教学
     val rocketId: String = "builtin_goldflux",  // 删除时飞出的火箭素材 id
-    val deleteEffect: Int = 0  // 删除特效：0=火箭升空 1=图片飞出 2=金色碎裂 3=图片先慢后快飞出
+    val deleteEffect: Int = 0  // 删除特效：0=火箭升空 1=图片飞出 2=金色碎裂 3=缓速飞出 4=功德+1
 )
