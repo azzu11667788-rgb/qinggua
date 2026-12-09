@@ -53,7 +53,7 @@ fun HandbookOverlay(onDismiss: () -> Unit) {
             Spacer(Modifier.height(12.dp))
             GuideRow("→", "向右滑", "回看上一张，不改变任何分类", C.Info, C.InfoBg)
             Spacer(Modifier.height(12.dp))
-            GuideRow("↑", "向上滑", "删除，金色「发财」火箭飞出", C.Delete, C.DeleteBg)
+            GuideRow("↑", "向上滑", "删除，移入回收箱", C.Delete, C.DeleteBg)
             Spacer(Modifier.height(12.dp))
             GuideRow("↓", "向下滑", "移入待定，稍后再决定", C.Pending, C.PendingBg)
 

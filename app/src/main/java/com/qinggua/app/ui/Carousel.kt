@@ -3,7 +3,13 @@ package com.qinggua.app.ui
 import android.content.res.Configuration
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -13,8 +19,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -27,6 +35,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -34,13 +44,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -54,12 +69,16 @@ import com.qinggua.app.util.Format
 import com.qinggua.app.util.ThumbnailCache
 import kotlinx.coroutines.launch
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.random.Random
 
 /**
  * 转盘式整理：三张同屏（中间大、左右各露半张），手势连续翻页。
  * - 左滑：推进到下一张，当前这张默认保留
  * - 右滑：回看上一张，不改变分类、不计数
- * - 上滑：删除（金色火箭写"发财"飞出）
+ * - 上滑：删除（小火箭发射飞出 + 金色碎片）
  * - 下滑：待定
  * 单向推进：只有 UNREVIEWED 的项被分类，回看已处理项不会重复计数。
  */
@@ -126,6 +145,21 @@ fun CarouselSession(
     var flightVal by remember { mutableFloatStateOf(0f) }
     val flightPx = with(density) { configuration.screenHeightDp.dp.toPx() * 1.25f }
 
+    // 金色碎片：固定最多 2 份并发。快速连删时新碎片数量略增，但槽位只轮转复用
+    val bursts = remember { mutableStateListOf<ShardBurst>() }
+    var burstSeq by remember { mutableLongStateOf(0L) }
+    var lastBurstAt by remember { mutableLongStateOf(0L) }
+
+    fun spawnBurst() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        val rapid = now - lastBurstAt < 900L           // 900ms 内再次删除视为快速连删
+        val count = if (rapid) 12 else 8               // 少量碎片，连删时略增
+        lastBurstAt = now
+        burstSeq += 1
+        bursts.add(ShardBurst(burstSeq, count))
+        while (bursts.size > 2) bursts.removeAt(0)     // 最多同时 2 份
+    }
+
     val canSwipe = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
     val prev = session.getOrNull(cursor - 1)
@@ -191,13 +225,14 @@ fun CarouselSession(
                                     busy = false
                                 }
                                 abs(dragY) > abs(dragX) && dragY < -threshold -> {
-                                    // 删除：旧卡 + 火箭飞出，同时下一张滑入，最后才提交状态
+                                    // 删除：火箭发射 + 碎片爆开，下一张并行滑入
                                     busy = true
                                     flying = true
+                                    spawnBurst()
                                     val flightJob = launch {
-                                        flight.animateTo(1f, tween(520, easing = FastOutSlowInEasing)) { flightVal = value }
+                                        flight.animateTo(1f, tween(900, easing = LinearEasing)) { flightVal = value }
                                     }
-                                    page.animateTo(1f, tween(380, easing = FastOutSlowInEasing)) { pageVal = value }
+                                    page.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) { pageVal = value }
                                     flightJob.join()
                                     advance(SwipeAction.TRASH)
                                     page.snapTo(0f); pageVal = 0f
@@ -262,9 +297,28 @@ fun CarouselSession(
             )
         }
 
-        if (flying) RocketFly(model = rocketModel, progressProvider = { flightVal }, flightPx = flightPx, modifier = Modifier.fillMaxSize())
+        if (flying) RocketFly(
+            model = rocketModel,
+            progressProvider = { flightVal },
+            flightPx = flightPx,
+            modifier = Modifier.fillMaxSize()
+        )
+        // 金色碎片：每份独立播放 1.5 秒后自动移除，最多 2 份并发
+        bursts.forEach { burst ->
+            key("burst_${burst.id}") {
+                GoldShardBurst(
+                    count = burst.count,
+                    seed = burst.id,
+                    modifier = Modifier.fillMaxSize(),
+                    onDone = { bursts.removeAll { it.id == burst.id } }
+                )
+            }
+        }
     }
 }
+
+/** 一份碎片爆炸：id 决定随机形态 */
+private data class ShardBurst(val id: Long, val count: Int)
 
 @Composable
 private fun CarouselCard(
@@ -397,7 +451,10 @@ private fun CarouselEmpty(onFilter: () -> Unit) {
     }
 }
 
-/** 删除火箭：从可选素材目录加载，随删除进度飞出 */
+/**
+ * 删除火箭：先点火升空（自带尾焰抖动动画），再斜向右上加速飞出。
+ * 内置素材用 painterResource 同步加载，杜绝异步解码导致动画跑完图才出来的问题。
+ */
 @Composable
 fun RocketFly(
     model: Any,
@@ -405,26 +462,120 @@ fun RocketFly(
     flightPx: Float,
     modifier: Modifier = Modifier
 ) {
+    // 尾焰持续抖动：火箭自带动画效果
+    val flame by rememberInfiniteTransition(label = "flame").animateFloat(
+        initialValue = 0.72f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(tween(90, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "flameScale"
+    )
+
     Box(
-        modifier = modifier
-            .graphicsLayer {
-                val p = progressProvider()
-                // 斜向右上飞出：与火箭图片 45° 朝向一致
-                translationX = p * flightPx * 0.42f
-                translationY = -p * flightPx
-                alpha = (1f - p).coerceAtLeast(0f)
-                val s = 0.85f + p * 0.35f
-                scaleX = s
-                scaleY = s
-                rotationZ = -8f * p
-            },
+        modifier = modifier.graphicsLayer {
+            val p = progressProvider().coerceIn(0f, 1f)
+            // 0~0.16 点火：原地由小到大；0.16~1 升空加速
+            val launch = ((p - 0.16f) / 0.84f).coerceIn(0f, 1f)
+            val accel = launch * launch              // 加速上升
+            translationX = accel * flightPx * 0.40f
+            translationY = -accel * flightPx
+            val pop = if (p < 0.16f) 0.55f + (p / 0.16f) * 0.45f else 1f
+            val s = pop * (0.92f + accel * 0.22f)
+            scaleX = s
+            scaleY = s
+            alpha = if (p > 0.82f) ((1f - p) / 0.18f).coerceIn(0f, 1f) else 1f
+            rotationZ = -10f * accel
+        },
         contentAlignment = Alignment.Center
     ) {
-        AsyncImage(
-            model = model,
-            contentDescription = null,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.size(190.dp)
+        // 尾焰（在火箭下层，尾部朝左下）
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .offset(x = (-14).dp, y = 10.dp)
+                .size(width = (22 * flame).dp, height = (46 * flame).dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xFFFFF3C4), Color(0xFFFFB020), Color(0x00FF6A00))
+                    )
+                )
         )
+        // 火箭本体：Int=内置同步加载，String=远程文件异步加载
+        if (model is Int) {
+            Image(
+                painter = painterResource(model),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(132.dp)
+            )
+        } else {
+            AsyncImage(
+                model = model,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(132.dp)
+            )
+        }
     }
 }
+
+/**
+ * 金色碎片爆开：删除瞬间从卡片中心炸出少量金色碎片，飘荡 1.5 秒后消失。
+ * 每份独立播放，最多同时 2 份由外层槽位控制。
+ */
+@Composable
+fun GoldShardBurst(
+    count: Int,
+    seed: Long,
+    modifier: Modifier = Modifier,
+    onDone: () -> Unit
+) {
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(seed) {
+        progress.animateTo(1f, tween(1500, easing = LinearEasing))
+        onDone()
+    }
+    // 用 seed 生成确定性碎片参数，重组不会抖动
+    val shards = remember(count, seed) {
+        val rnd = Random(seed)
+        val golds = listOf(
+            Color(0xFFFFD54F), Color(0xFFFFC107),
+            Color(0xFFFFB300), Color(0xFFFFE082)
+        )
+        List(count) {
+            Shard(
+                angle = rnd.nextFloat() * 2f * PI.toFloat(),
+                speed = 160f + rnd.nextFloat() * 340f,        // px/s 基准
+                size = 5f + rnd.nextFloat() * 9f,              // px
+                spin = (rnd.nextFloat() - 0.5f) * 420f,        // 度/秒
+                color = golds[rnd.nextInt(golds.size)]
+            )
+        }
+    }
+    Canvas(modifier = modifier.graphicsLayer {
+        alpha = 1f - progress.value * progress.value  // 后段渐隐
+    }) {
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val t = progress.value * 1.5f                 // 秒
+        shards.forEach { sh ->
+            val dx = cos(sh.angle) * sh.speed * t
+            val dy = sin(sh.angle) * sh.speed * t + 240f * t * t  // 重力下坠
+            rotate(sh.spin * t) {
+                drawRect(
+                    color = sh.color,
+                    topLeft = Offset(cx + dx - sh.size / 2f, cy + dy - sh.size / 2f),
+                    size = Size(sh.size, sh.size * 0.62f)
+                )
+            }
+        }
+    }
+}
+
+private data class Shard(
+    val angle: Float,
+    val speed: Float,
+    val size: Float,
+    val spin: Float,
+    val color: Color
+)
