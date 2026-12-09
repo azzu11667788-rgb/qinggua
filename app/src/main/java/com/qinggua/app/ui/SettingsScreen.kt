@@ -37,8 +37,8 @@ import com.qinggua.app.data.AppViewModel
 
 /** 灵敏度档位：高最灵敏（默认），中比旧版中更灵敏，低等于旧版中 */
 private fun sensitivityLabel(value: Float): String = when {
-    kotlin.math.abs(value - 0.20f) < 0.005f -> "高"
-    kotlin.math.abs(value - 0.28f) < 0.005f -> "中"
+    kotlin.math.abs(value - 0.12f) < 0.005f -> "高"
+    kotlin.math.abs(value - 0.18f) < 0.005f -> "中"
     else -> "低"
 }
 
@@ -80,7 +80,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 ChoiceRow(
                     "手势灵敏度",
                     currentLabel = sensitivityLabel(s.gestureSensitivity),
-                    listOf("低" to 0.35f, "中" to 0.28f, "高" to 0.20f)
+                    listOf("低" to 0.26f, "中" to 0.18f, "高" to 0.12f)
                 ) { _, value ->
                     vm.updateSettings { it.copy(gestureSensitivity = value as Float) }
                 }
@@ -121,7 +121,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 ) { _, value ->
                     vm.updateSettings { it.copy(deleteEffect = value as Int) }
                 }
-                // 只有火箭升空特效才显示火箭样式选择
+                // 火箭升空特效的样式选择，作为"删除特效"栏目内的子项，不再单独开栏目
                 if (s.deleteEffect == 0) {
                     Divider()
                     RocketPicker(vm, s.rocketId) { id ->
@@ -247,11 +247,9 @@ private fun ChoiceRow(
 @Composable
 private fun RocketPicker(vm: AppViewModel, selectedId: String, onPick: (String) -> Unit) {
     val rockets by vm.assets.rockets.collectAsState()
-    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-        Text("删除火箭", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(4.dp))
-        Text("上滑删除时飞出的样式，可随时切换", color = C.Ink3, fontSize = 11.sp)
-        Spacer(Modifier.height(12.dp))
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
+        Text("选择火箭样式", color = C.Ink3, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(10.dp))
         rockets.forEach { rocket ->
             val active = rocket.id == selectedId
             Row(

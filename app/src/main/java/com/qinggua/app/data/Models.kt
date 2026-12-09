@@ -80,7 +80,7 @@ data class FilterState(
 /** 用户设置 */
 data class Settings(
     val unlockEnabled: Boolean = false,
-    val gestureSensitivity: Float = 0.20f,   // 触发滑动的屏幕宽度比例：高=0.20、中=0.28、低=0.35
+    val gestureSensitivity: Float = 0.12f,   // 触发滑动的屏幕宽度比例：高=0.12、中=0.18、低=0.26
     val undoLimit: Int = 20,
     val trashConfirm: Boolean = true,
     val videoAutoPlay: Boolean = true,

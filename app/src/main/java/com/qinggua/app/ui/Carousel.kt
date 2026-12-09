@@ -525,7 +525,7 @@ private fun FlyingOverlay(
                         translationY = -centerLiftPx
                     }
                     else -> { // 火箭升空：图片原地缩小化身为火箭，不跟着一起飞
-                        val shrink = (f / 0.38f).coerceIn(0f, 1f)
+                        val shrink = (f / 0.30f).coerceIn(0f, 1f)
                         val s = 1f - shrink * 0.94f
                         scaleX = s
                         scaleY = s
@@ -607,23 +607,18 @@ fun RocketFly(
     Box(
         modifier = modifier.graphicsLayer {
             val p = progressProvider().coerceIn(0f, 1f)
-            // 火箭从图片缩小到最小的时刻接棒起飞：0~0.24 图片缩小，火箭原地待命
-            val launch = ((p - 0.24f) / 0.76f).coerceIn(0f, 1f)
-            val accel = launch * launch * launch
+            // 火箭全程可见：图片在前 0.3 缩小，火箭同时从小放大接棒，立即起飞
+            // 用二次曲线（比三次更早产生位移），380ms 内也能明显飞出
+            val launch = (p / 0.92f).coerceIn(0f, 1f)
+            val accel = launch * launch
             translationX = 0f
             translationY = -accel * flightPx - centerLiftPx
-            // 火箭从很小放大到正常，正好接住缩小的图片，形成"图片变成火箭"
-            val pop = if (p < 0.24f) 0.28f + (p / 0.24f) * 0.72f else 1f
+            // 火箭从 0.45 放大到 1，正好接住缩小的图片，形成"图片变成火箭"
+            val pop = if (p < 0.3f) 0.45f + (p / 0.3f) * 0.55f else 1f
             val s = pop * (0.95f + accel * 0.16f)
             scaleX = s
             scaleY = s
-            // 图片缩小阶段火箭隐藏，缩到最小时淡入接棒，末尾飞出淡出
-            alpha = when {
-                p < 0.16f -> 0f
-                p < 0.24f -> (p - 0.16f) / 0.08f
-                p > 0.86f -> ((1f - p) / 0.14f).coerceIn(0f, 1f)
-                else -> 1f
-            }
+            alpha = if (p > 0.88f) ((1f - p) / 0.12f).coerceIn(0f, 1f) else 1f
             rotationZ = 0f
         },
         contentAlignment = Alignment.Center
@@ -753,12 +748,13 @@ private fun MeritPopup(offsetDp: Float, onDone: () -> Unit) {
     // 一批金色气泡：各自延迟冒出、横向摆动、上浮渐隐，模拟点赞连击
     val bubbles = remember(offsetDp) {
         val rnd = Random((offsetDp * 1000f).toLong() xor 0x5F3A7L)
-        List(18) {
+        List(20) {
             MeritBubble(
-                delay = rnd.nextFloat() * 0.42f,          // 错峰冒出形成连续感
-                xFrac = 0.20f + rnd.nextFloat() * 0.60f,  // 屏幕横向分布
-                size = 7f + rnd.nextFloat() * 15f,        // 大小不一
-                sway = (rnd.nextFloat() - 0.5f) * 80f,    // 左右摆动幅度
+                delay = rnd.nextFloat() * 0.38f,          // 错峰冒出形成连续感
+                angle = rnd.nextFloat() * 2f * PI.toFloat(), // 从文字向四周发散的方向
+                reach = 90f + rnd.nextFloat() * 210f,     // 发散半径
+                size = 6f + rnd.nextFloat() * 13f,        // 大小不一
+                sway = (rnd.nextFloat() - 0.5f) * 30f,    // 轻微摆动
                 phase = rnd.nextFloat() * 6.28f,
                 tint = if (rnd.nextFloat() > 0.5f) Color(0xFFFFD54F) else Color(0xFFFFF3B0)
             )
@@ -766,23 +762,27 @@ private fun MeritPopup(offsetDp: Float, onDone: () -> Unit) {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        // 气泡层：从屏幕底部连续上浮
+        // 气泡层：以"功德 +1"文字为中心，向外径向发散
+        val density = LocalDensity.current
+        val textBasePx = with(density) { 168.dp.toPx() }
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val h = size.height
             val w = size.width
+            val ox = w / 2f
+            val oy = textBasePx + with(density) { offsetDp.dp.toPx() }  // 与文字相同的基准高度
             bubbles.forEach { b ->
                 val bp = ((p - b.delay) / (1f - b.delay)).coerceIn(0f, 1f)
                 if (bp <= 0f) return@forEach
-                val rise = h * 0.92f - bp * h * 0.78f          // 从底部升到上方
+                val ease = 1f - (1f - bp) * (1f - bp)      // 快速向外散开后减速
                 val sway = sin(b.phase + bp * 7f) * b.sway
-                val px = w * b.xFrac + sway
-                val fade = if (bp < 0.12f) bp / 0.12f else ((1f - bp) / 0.88f).coerceIn(0f, 1f)
-                val grow = 0.6f + bp * 0.5f
+                val px = ox + cos(b.angle) * b.reach * ease + sway
+                val py = oy + sin(b.angle) * b.reach * ease - bp * 26f  // 发散同时轻微上飘
+                val fade = if (bp < 0.10f) bp / 0.10f else ((1f - bp) / 0.90f).coerceIn(0f, 1f)
+                val grow = 0.55f + bp * 0.55f
                 val r = b.size * grow
                 // 光晕 + 本体 + 白色高光芯
-                drawCircle(color = b.tint.copy(alpha = 0.18f * fade), radius = r * 2.2f, center = Offset(px, rise))
-                drawCircle(color = b.tint.copy(alpha = 0.9f * fade), radius = r, center = Offset(px, rise))
-                drawCircle(color = Color(0xFFFFFFFB).copy(alpha = 0.85f * fade), radius = r * 0.4f, center = Offset(px - r * 0.25f, rise - r * 0.25f))
+                drawCircle(color = b.tint.copy(alpha = 0.18f * fade), radius = r * 2.2f, center = Offset(px, py))
+                drawCircle(color = b.tint.copy(alpha = 0.9f * fade), radius = r, center = Offset(px, py))
+                drawCircle(color = Color(0xFFFFFFFB).copy(alpha = 0.85f * fade), radius = r * 0.4f, center = Offset(px - r * 0.25f, py - r * 0.25f))
             }
         }
         // 文字层：缩小 30%（34sp → 24sp）
@@ -811,7 +811,8 @@ private fun MeritPopup(offsetDp: Float, onDone: () -> Unit) {
 
 private data class MeritBubble(
     val delay: Float,
-    val xFrac: Float,
+    val angle: Float,
+    val reach: Float,
     val size: Float,
     val sway: Float,
     val phase: Float,

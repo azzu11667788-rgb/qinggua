@@ -138,7 +138,13 @@ class StateStore(context: Context) {
         val o = JSONObject(prefs.getString(K_SETTINGS, "{}") ?: "{}")
         Settings(
             unlockEnabled = o.optBoolean("unlock", false),
-            gestureSensitivity = o.optDouble("sens", 0.20).toFloat().coerceIn(0.15f, 0.7f),
+            // 旧档位 0.20/0.28/0.35 自动升级为更灵敏的 0.12/0.18/0.26
+            gestureSensitivity = when (val old = o.optDouble("sens", 0.12).toFloat()) {
+                in 0.19f..0.21f -> 0.12f
+                in 0.27f..0.29f -> 0.18f
+                in 0.34f..0.36f -> 0.26f
+                else -> old.coerceIn(0.10f, 0.7f)
+            },
             undoLimit = o.optInt("undoLimit", 20).coerceIn(1, 100),
             trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true,
             videoAutoPlay = if (o.has("autoplay")) o.getBoolean("autoplay") else true,
