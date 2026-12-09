@@ -68,6 +68,7 @@ import com.qinggua.app.data.SwipeAction
 import com.qinggua.app.data.matchesDate
 import com.qinggua.app.util.Format
 import com.qinggua.app.util.ThumbnailCache
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.cos
@@ -172,7 +173,7 @@ fun CarouselSession(
     fun spawnBurst(effect: Int) {
         val base = when (effect) {
             0 -> 18      // 火箭升空：少量金粉点缀
-            2 -> 56      // 金色碎裂：大量金粉
+            2 -> 56      // 金粉爆炸：大量金粉
             3 -> 12      // 缓速飞出：极少金粉
             else -> 0    // 图片飞出 / 功德+1：无碎片，保证特效差异
         }
@@ -182,15 +183,19 @@ fun CarouselSession(
         lastBurstAt = now
         val count = if (rapid) (base * 1.25f).toInt() else base
         seq += 1
-        bursts.add(ShardBurst(seq, count, effect))
+        // 金粉爆炸：等图片先缩成一个点，再开始炸开
+        bursts.add(ShardBurst(seq, count, effect, if (effect == 2) 170 else 0))
         while (bursts.size > 3) bursts.removeAt(0)
     }
 
     val canSwipe = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    val prev = session.getOrNull(cursor - 1)
+    // 只剩最后一张未整理图片时，左右槽留空，不再摆出之前已处理过的图片
+    val remaining = session.count { (buckets[it.id] ?: Bucket.UNREVIEWED) == Bucket.UNREVIEWED }
+    val showNeighbors = remaining > 1
+    val prev = if (showNeighbors) session.getOrNull(cursor - 1) else null
     val cur = session.getOrNull(cursor)
-    val next = session.getOrNull(cursor + 1)
+    val next = if (showNeighbors) session.getOrNull(cursor + 1) else null
     bucketsSize
     allSize
 
@@ -409,6 +414,7 @@ fun CarouselSession(
                     seed = burst.id,
                     effect = burst.effect,
                     centerLiftPx = centerLiftPx,
+                    startDelay = burst.startDelay,
                     modifier = Modifier.fillMaxSize(),
                     onDone = { bursts.removeAll { it.id == burst.id } }
                 )
@@ -427,7 +433,7 @@ fun CarouselSession(
 }
 
 private data class Flyer(val id: Long, val item: MediaItem, val effect: Int)
-private data class ShardBurst(val id: Long, val count: Int, val effect: Int)
+private data class ShardBurst(val id: Long, val count: Int, val effect: Int, val startDelay: Int = 0)
 private data class MeritItem(val id: Long, val offsetDp: Float)
 
 /** 普通卡片：只受左右/上下翻页驱动，与删除特效完全解耦 */
@@ -540,7 +546,7 @@ private val MAX_H = 500.dp
 /**
  * 删除时飞出的那张卡：独立实例、独立动画、播完移除。
  * 五种特效各自有明显不同的运动轨迹：
- * 0 火箭升空（火箭 + 少量金粉）/ 1 图片飞出 / 2 金色碎裂 / 3 缓速飞出 / 4 功德+1
+ * 0 火箭升空（火箭 + 少量金粉）/ 1 图片飞出 / 2 金粉爆炸 / 3 缓速飞出 / 4 功德+1
  */
 @Composable
 private fun FlyingOverlay(
@@ -556,7 +562,7 @@ private fun FlyingOverlay(
     var p by remember { mutableFloatStateOf(0f) }
     val duration = when (effect) {
         1 -> 260       // 图片飞出：干脆利落
-        2 -> 190       // 金色碎裂：瞬间瓦解
+        2 -> 360       // 金粉爆炸：前 170ms 快速缩成一个点，随后炸开
         3 -> 450       // 缓速飞出：先慢后快
         4 -> 220       // 功德+1：原地淡出
         else -> 380    // 火箭升空
@@ -589,11 +595,14 @@ private fun FlyingOverlay(
                             rotationZ = a * 40f
                             alpha = (1f - a).coerceIn(0f, 1f)
                         }
-                        2 -> { // 原地快速碎裂消失，交给金粉
-                            val a = f * f
-                            scaleX = 1f - a * 0.92f
-                            scaleY = 1f - a * 0.92f
-                            alpha = (1f - f * 2.2f).coerceIn(0f, 1f)
+                        2 -> { // 金粉爆炸：前 170ms 快速缩成一个点，点停留后消失，金粉同时炸开
+                            val shrink = (f / (170f / 360f)).coerceIn(0f, 1f)
+                            // easeIn：先慢后猛地收拢，形成"缩成一个点"的观感
+                            val eased = shrink * shrink * shrink
+                            val s = 1f - eased * 0.985f
+                            scaleX = s
+                            scaleY = s
+                            alpha = if (f < 0.47f) 1f else ((1f - f) / 0.53f).coerceIn(0f, 1f)
                             translationY = -centerLiftPx
                         }
                         3 -> { // 笔直向上，先慢后快（三次曲线）
@@ -744,7 +753,7 @@ fun RocketFly(
 
 /**
  * 金粉爆裂：细密、高亮、带光晕和高频闪烁的金色粉尘。
- * 碎裂特效（effect=2）数量多、范围大；其余特效少量点缀。
+ * 金粉爆炸（effect=2）数量多、范围大；其余特效少量点缀。
  */
 @Composable
 fun GoldShardBurst(
@@ -752,12 +761,16 @@ fun GoldShardBurst(
     seed: Long,
     effect: Int,
     centerLiftPx: Float = 0f,
+    startDelay: Int = 0,   // 金粉爆炸：等图片先缩成一个点再开始
     modifier: Modifier = Modifier,
     onDone: () -> Unit
 ) {
     val progress = remember { Animatable(0f) }
+    var started by remember { mutableStateOf(false) }
     val life = if (effect == 2) 950 else 700            // 时长加快一倍
     LaunchedEffect(seed) {
+        if (startDelay > 0) delay(startDelay.toLong())
+        started = true
         progress.animateTo(1f, tween(life, easing = LinearEasing))
         onDone()
     }
@@ -780,7 +793,9 @@ fun GoldShardBurst(
         }
     }
     Canvas(modifier = modifier.graphicsLayer {
-        alpha = if (progress.value < 0.70f) 1f else ((1f - progress.value) / 0.30f).coerceIn(0f, 1f)
+        alpha = if (!started) 0f
+                else if (progress.value < 0.70f) 1f
+                else ((1f - progress.value) / 0.30f).coerceIn(0f, 1f)
     }) {
         val cx = size.width / 2f
         val cy = size.height / 2f - centerLiftPx
