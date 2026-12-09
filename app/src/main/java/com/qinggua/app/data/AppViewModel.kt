@@ -118,16 +118,21 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun albums(): List<String> = MediaRepository.allBuckets(_all.value)
 
-    /** 有照片的年份（降序），供筛选页逐级选择 */
-    fun years(): List<Int> = _all.value.map { dateParts(it.timeMs).first }
+    /** 日期候选来源：只看照片，且排除已删除（回收箱）的，避免选到只有视频或已清空的日期 */
+    private fun dateSource(): List<MediaItem> = _all.value.filter {
+        !it.isVideo && (_buckets.value[it.id] ?: Bucket.UNREVIEWED) != Bucket.TRASH
+    }
+
+    /** 有未删除照片的年份（降序），供筛选页逐级选择 */
+    fun years(): List<Int> = dateSource().map { dateParts(it.timeMs).first }
         .distinct().sortedDescending()
 
-    /** 指定年份下有照片的月份（1~12，降序） */
-    fun monthsOf(year: Int): List<Int> = _all.value.map { dateParts(it.timeMs) }
+    /** 指定年份下有未删除照片的月份（1~12，降序） */
+    fun monthsOf(year: Int): List<Int> = dateSource().map { dateParts(it.timeMs) }
         .filter { it.first == year }.map { it.second }.distinct().sortedDescending()
 
-    /** 指定年月下有照片的日期（1~31，降序） */
-    fun daysOf(year: Int, month: Int): List<Int> = _all.value.map { dateParts(it.timeMs) }
+    /** 指定年月下有未删除照片的日期（1~31，降序） */
+    fun daysOf(year: Int, month: Int): List<Int> = dateSource().map { dateParts(it.timeMs) }
         .filter { it.first == year && it.second == month }
         .map { it.third }.distinct().sortedDescending()
 

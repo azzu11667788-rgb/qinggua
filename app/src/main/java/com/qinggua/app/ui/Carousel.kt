@@ -199,13 +199,41 @@ fun CarouselSession(
         if (vm.bucketOf(item.id) == Bucket.UNREVIEWED) {
             vm.swipe(item, action, lane, cursor)
         }
-        cursor += 1
+        // 前进时跳过已删除（回收箱）的图，只停在未删除的图片上
+        var target = cursor + 1
+        while (target < session.size && vm.bucketOf(session[target].id) == Bucket.TRASH) target++
+        cursor = target.coerceAtMost(session.size)
         vm.setCursor(lane, cursor)
     }
 
     fun goBack() {
         if (cursor <= 0) return
-        cursor -= 1
+        // 回看同样跳过回收箱里的图，回到最近一张未删除的图片
+        var target = cursor - 1
+        while (target >= 0 && vm.bucketOf(session[target].id) == Bucket.TRASH) target--
+        if (target >= 0) {
+            cursor = target
+            vm.setCursor(lane, cursor)
+        }
+    }
+
+    /** 完成态（光标走到末尾）时，找第一张/最后一张未删除的图用于回看 */
+    fun firstAliveIndex(): Int {
+        for (i in session.indices) {
+            if (vm.bucketOf(session[i].id) != Bucket.TRASH) return i
+        }
+        return -1
+    }
+
+    fun lastAliveIndex(): Int {
+        for (i in session.indices.reversed()) {
+            if (vm.bucketOf(session[i].id) != Bucket.TRASH) return i
+        }
+        return -1
+    }
+
+    fun jumpTo(index: Int) {
+        cursor = index.coerceIn(0, session.size)
         vm.setCursor(lane, cursor)
     }
 
@@ -237,6 +265,34 @@ fun CarouselSession(
                                 dragX = 0f; dragY = 0f
                                 page.snapTo(0f); pageVal = 0f
                                 vert.snapTo(0f); vertVal = 0f
+                                return@launch
+                            }
+                            // 筛完一组后的完成态：左右滑可以回到未删除的图片回看
+                            if (cursor >= session.size) {
+                                busy = true
+                                if (abs(dragX) > abs(dragY)) {
+                                    if (dragX < -threshold) {
+                                        val idx = firstAliveIndex()
+                                        if (idx >= 0) {
+                                            // 左滑：从右侧滑入第一张未删除的图
+                                            jumpTo(idx)
+                                            page.snapTo(-1f); pageVal = -1f
+                                            page.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) { pageVal = value }
+                                        }
+                                    } else if (dragX > threshold) {
+                                        val idx = lastAliveIndex()
+                                        if (idx >= 0) {
+                                            // 右滑：从左侧滑入最后一张未删除的图
+                                            jumpTo(idx)
+                                            page.snapTo(1f); pageVal = 1f
+                                            page.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) { pageVal = value }
+                                        }
+                                    }
+                                }
+                                page.snapTo(0f); pageVal = 0f
+                                vert.snapTo(0f); vertVal = 0f
+                                dragX = 0f; dragY = 0f
+                                busy = false
                                 return@launch
                             }
                             when {
@@ -601,6 +657,8 @@ private fun CarouselEmpty(onFilter: () -> Unit) {
             Text("这一组都整理完了", color = C.Ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.height(6.dp))
             Text("可以换个筛选条件继续", color = C.Ink3, fontSize = 12.sp)
+            Spacer(Modifier.height(4.dp))
+            Text("左右滑动可回看未删除的图片", color = C.Ink3, fontSize = 12.sp)
             Spacer(Modifier.height(16.dp))
             Box(
                 modifier = Modifier
