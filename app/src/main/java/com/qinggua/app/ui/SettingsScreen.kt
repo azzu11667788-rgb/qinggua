@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -120,6 +121,20 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     )
                 ) { _, value ->
                     vm.updateSettings { it.copy(deleteEffect = value as Int) }
+                }
+                if (s.deleteEffect == 4) {
+                    Divider()
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+                        Text("功德文案", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = s.meritText,
+                            onValueChange = { v -> vm.updateSettings { it.copy(meritText = v.take(10)) } },
+                            singleLine = true,
+                            label = { Text("删除时飘出的文字", fontSize = 11.sp) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
                 // 火箭升空特效的样式选择，作为"删除特效"栏目内的子项，不再单独开栏目
                 if (s.deleteEffect == 0) {

@@ -1,8 +1,10 @@
 package com.qinggua.app.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -59,6 +61,7 @@ fun MediaGrid(
     selected: Set<Long>,
     onToggle: (Long) -> Unit,
     onTap: (MediaItem) -> Unit,
+    onLongPress: (MediaItem) -> Unit = {},
     modifier: Modifier = Modifier,
     fill: Boolean = true,
     viewWithSelection: Boolean = false,
@@ -135,12 +138,14 @@ fun MediaGrid(
                 viewWithSelection = viewWithSelection,
                 isSelected = item.id in selected,
                 onToggle = { onToggle(item.id) },
-                onTap = { onTap(item) }
+                onTap = { onTap(item) },
+                onLongPress = { onLongPress(item) }
             )
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun GridCell(
     item: MediaItem,
@@ -148,7 +153,8 @@ private fun GridCell(
     viewWithSelection: Boolean,
     isSelected: Boolean,
     onToggle: () -> Unit,
-    onTap: () -> Unit
+    onTap: () -> Unit,
+    onLongPress: () -> Unit = {}
 ) {
     val showCircle = selectionMode || viewWithSelection
     val context = LocalContext.current
@@ -163,7 +169,10 @@ private fun GridCell(
             .aspectRatio(1f)
             .clip(RoundedCornerShape(4.dp))
             .background(C.Line)
-            .clickable { if (selectionMode) onToggle() else onTap() }
+            .combinedClickable(
+                onClick = { if (selectionMode) onToggle() else onTap() },
+                onLongClick = onLongPress
+            )
     ) {
         AsyncImage(
             model = imageModel,

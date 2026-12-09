@@ -161,7 +161,8 @@ class StateStore(context: Context) {
             themeMode = o.optInt("theme", 0).coerceIn(0, 2),
             handbookSeen = o.optBoolean("handbook", false),
             rocketId = o.optString("rocket", "builtin_goldflux"),
-            deleteEffect = o.optInt("deleteEffect", 0)
+            deleteEffect = o.optInt("deleteEffect", 0),
+            meritText = o.optString("meritText", "功德 +1").ifBlank { "功德 +1" }
         )
     } catch (e: Exception) { Settings() }
 
@@ -176,6 +177,7 @@ class StateStore(context: Context) {
         o.put("handbook", s.handbookSeen)
         o.put("rocket", s.rocketId)
         o.put("deleteEffect", s.deleteEffect)
+        o.put("meritText", s.meritText)
         prefs.edit().putString(K_SETTINGS, o.toString()).apply()
     }
 }

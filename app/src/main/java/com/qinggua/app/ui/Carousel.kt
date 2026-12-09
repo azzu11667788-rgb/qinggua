@@ -92,6 +92,7 @@ fun CarouselSession(
     videoAutoPlay: Boolean,
     rocketModel: Any,
     deleteEffect: Int,
+    meritText: String,
     onRequestLandscape: (MediaItem) -> Unit,
     banner: @Composable () -> Unit
 ) {
@@ -425,6 +426,7 @@ fun CarouselSession(
             key("merit_${m.id}") {
                 MeritPopup(
                     offsetDp = m.offsetDp,
+                    text = meritText,
                     onDone = { merits.removeAll { it.id == m.id } }
                 )
             }
@@ -838,7 +840,7 @@ fun GoldShardBurst(
 
 /** 功德+1：文字缩小版从卡片上方飘出，同时金色气泡如抖音点赞般连续上浮 */
 @Composable
-private fun MeritPopup(offsetDp: Float, onDone: () -> Unit) {
+private fun MeritPopup(offsetDp: Float, text: String, onDone: () -> Unit) {
     val progress = remember { Animatable(0f) }
     var p by remember { mutableFloatStateOf(0f) }
     val life = 900
@@ -901,7 +903,7 @@ private fun MeritPopup(offsetDp: Float, onDone: () -> Unit) {
             contentAlignment = Alignment.TopCenter
         ) {
             Text(
-                text = "功德 +1",
+                text = text.ifBlank { "功德 +1" },
                 color = Color(0xFFFFD54F),
                 fontSize = 24.sp,
                 fontWeight = FontWeight.Bold,

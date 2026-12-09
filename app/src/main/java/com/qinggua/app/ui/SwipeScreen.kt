@@ -55,6 +55,7 @@ fun SwipeScreen(
         videoAutoPlay = settings.videoAutoPlay,
         rocketModel = rocketModel,
         deleteEffect = settings.deleteEffect,
+        meritText = settings.meritText,
         onRequestLandscape = { landscapeItem = it },
         banner = { SwipeBanner(vm, lane, onLaneChange, onOpenFilter) }
     )
