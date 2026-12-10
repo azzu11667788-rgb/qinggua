@@ -176,7 +176,7 @@ fun CarouselSession(
     var flingCards by remember { mutableStateOf<List<Pair<MediaItem, Int>>>(emptyList()) }
     // 横向手势一旦判定就锁定，避免拖动中途轻微纵向分量导致画面跳回
     var horizontalLocked by remember { mutableStateOf(false) }
-    val maxFling = 14   // 一次甩动最多跟手/惯性滑过的张数
+    val maxFling = 10   // 一次甩动最多跟手/惯性滑过的张数（同时铺卡数，兼顾低端机性能）
 
     // 左右翻页动画：用力甩（|vx| > 900px/s）用高刚度、低阻尼的弹簧，
     // 更快到位且带明显 Q 弹回弹；轻滑用平稳弹簧，不晃眼。
@@ -276,14 +276,19 @@ fun CarouselSession(
     fun prepareFling(dir: Int) {
         val cards = mutableListOf<Pair<MediaItem, Int>>()
         session.getOrNull(cursor)?.let { cards += it to 0 }
-        // 反方向留一张，手指小幅回让时不至于空白
-        val back = cursor - dir
-        if (back in session.indices) session.getOrNull(back)?.let { cards += it to dir }
-        // 滑动方向铺 maxFling 张（跳过 trash）
+        // 反方向留一张，手指小幅回让时不至于空白。
+        // 注意：反方向是 cursor + dir（左滑 dir=-1 → cursor-1；右滑 dir=+1 → cursor+1），
+        // 若写成 cursor - dir 会与滑动方向第一张重复，造成 key 冲突、重组崩溃卡死。
+        val back = cursor + dir
+        if (back in session.indices && vm.bucketOf(session[back].id) != Bucket.TRASH) {
+            session.getOrNull(back)?.let { cards += it to dir }
+        }
+        // 滑动方向铺 maxFling 张（跳过 trash）。
+        // dir=-1(左滑)推进 → index 增大(step=-dir=+1)；dir=+1(右滑)回看 → index 减小。
         var idx = cursor
         var n = 0
         while (n < maxFling) {
-            idx += dir
+            idx -= dir
             if (idx !in session.indices) break
             if (vm.bucketOf(session[idx].id) == Bucket.TRASH) continue
             n++
@@ -311,6 +316,7 @@ fun CarouselSession(
         val avail = flingCards.count { (_, slot) -> if (dir < 0) slot > 0 else slot < 0 }
         if (avail == 0) {
             flingCards = emptyList(); horizontalLocked = false
+            page.snapTo(pageVal)
             page.animateTo(0f, swipeSpec(vx)) { pageVal = value }
             return
         }
@@ -319,11 +325,12 @@ fun CarouselSession(
         val raw = if (dragged + extra <= 0.5f) 1 else kotlin.math.round(dragged + extra).toInt()
         val steps = raw.coerceIn(1, avail)
 
-        // 收集实际要处理的 index（跳过 trash），与 prepareFling 顺序一致
+        // 收集实际要处理的 index（跳过 trash），与 prepareFling 顺序一致。
+        // dir=-1(左滑)推进 index 增大 → i -= dir；dir=+1(右滑)回看 index 减小。
         val picked = mutableListOf<Int>()
         var i = cursor
         while (picked.size < steps) {
-            i += dir
+            i -= dir
             if (i !in session.indices) break
             if (vm.bucketOf(session[i].id) == Bucket.TRASH) continue
             picked += i
@@ -331,6 +338,7 @@ fun CarouselSession(
         val moved = picked.size
         if (moved == 0) {
             flingCards = emptyList(); horizontalLocked = false
+            page.snapTo(pageVal)
             page.animateTo(0f, swipeSpec(vx)) { pageVal = value }
             return
         }
@@ -514,7 +522,10 @@ fun CarouselSession(
         if (flingCards.isNotEmpty()) {
             // 惯性连翻：整组卡一次铺开，靠 pageVal 连续位移，动画期间不重组、不重载图片
             flingCards.forEach { (item, slot) ->
-                key("f_${item.id}") {
+                // key 前缀与正常三图模式一致（slot0=c_ / 负=p_ / 正=n_），
+                // 拖动切入跟手模式时中心图直接复用，不重新加载、不闪黑。
+                val prefix = if (slot == 0) "c" else if (slot < 0) "p" else "n"
+                key("${prefix}_${item.id}") {
                     CarouselCard(
                         item = item, slot = slot, pageProvider = { pageVal }, vertProvider = { vertVal },
                         cardStepPx = cardStep, isCenter = slot == 0, centerLiftPx = centerLiftPx,
