@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 皮肤3 琉璃青冰：青紫渐变水滴 + 高光 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,30 C54,30 34,53 34,65 A20,20 0 0 0 74,65 C74,53 54,30 54,30 Z" />
+    <path
+        android:fillColor="#8FD8E6"
+        android:pathData="M54,30 C54,30 34,53 34,65 A20,20 0 0 0 54,85 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M45,62 a4,4 0 1 0 0,8 a4,4 0 1 0 0,-8 z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:pathData="M48,58 C46,62 46,66 47,69" />
+</vector>

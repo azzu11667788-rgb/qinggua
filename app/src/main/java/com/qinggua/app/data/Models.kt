@@ -97,6 +97,7 @@ data class Settings(
     val trashConfirm: Boolean = true,
     val videoAutoPlay: Boolean = true,
     val themeMode: Int = 0,  // 0=跟随系统 1=浅色 2=夜间
+    val skin: Int = 0,  // 皮肤：0=清瓜本味(默认) 1=墨玉鎏金 2=极简留白 3=琉璃青冰
     val handbookSeen: Boolean = false,  // 是否看过手势教学
     val rocketId: String = "builtin_goldflux",  // 删除时飞出的火箭素材 id
     val deleteEffect: Int = 0,  // 删除特效：0=火箭升空 1=图片飞出 2=金粉爆炸 3=缓速飞出 4=功德+1

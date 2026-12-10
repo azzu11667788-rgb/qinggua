@@ -81,9 +81,36 @@ class MainActivity : FragmentActivity() {
                 2 -> true
                 else -> isSystemInDarkTheme()
             }
-            QingGuaTheme(darkTheme = dark) {
+            QingGuaTheme(darkTheme = dark, skin = settings.skin) {
                 AppEntry(vm)
             }
+            // 皮肤变化时切换桌面图标（清瓜本味 = Skin0）
+            androidx.compose.runtime.LaunchedEffect(settings.skin) {
+                this@MainActivity.applyLauncherIcon(this@MainActivity, settings.skin)
+            }
+        }
+    }
+
+    /** Skin0~3 四个入口只启用当前皮肤对应的桌面图标（DONT_KILL_APP 避免杀进程） */
+    private fun applyLauncherIcon(context: android.content.Context, skin: Int) {
+        val pm = context.packageManager
+        val pkg = context.packageName
+        val target = if (skin in 0..3) skin else 0
+        // 先启用目标，再禁用其它，避免桌面图标出现短暂空窗
+        val order = listOf(target) + (0..3).filter { it != target }
+        for (i in order) {
+            val name = "$pkg.Skin$i"
+            val state = if (i == target)
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+            else
+                android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            try {
+                pm.setComponentEnabledSetting(
+                    android.content.ComponentName(pkg, name),
+                    state,
+                    android.content.pm.PackageManager.DONT_KILL_APP
+                )
+            } catch (_: Exception) { }
         }
     }
 

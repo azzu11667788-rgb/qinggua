@@ -1,6 +1,7 @@
 package com.qinggua.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -49,7 +50,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("设置", "清瓜 · 版本 1.0") {
+        ScreenHeader("设置", "清瓜 · 版本 4.0") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }
@@ -61,6 +62,14 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
+            // 皮肤选择（放最前）：切换即刻改变全 App 配色与桌面图标
+            SettingsCard {
+                SkinPicker(s.skin) { id ->
+                    vm.updateSettings { it.copy(skin = id) }
+                }
+            }
+
+            Spacer(Modifier.height(20.dp))
             SettingsCard {
                 ChoiceRow(
                     "显示模式",
@@ -308,4 +317,59 @@ private fun Divider() {
             .height(1.dp)
             .background(C.Line)
     )
+}
+
+/** 皮肤选择：4 个卡片，带配色预览条纹，点选即刻换肤 + 换桌面图标 */
+@Composable
+private fun SkinPicker(current: Int, onPick: (Int) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
+        Text("皮肤", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        Spacer(Modifier.height(4.dp))
+        Text("切换后全 App 配色与桌面图标一起改变", color = C.Ink3, fontSize = 11.sp)
+        Spacer(Modifier.height(12.dp))
+        for (id in 0 until Skins.names.size) {
+            val active = id == current
+            val pal = Skins.preview(id)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(if (active) C.KeepBg else C.Page)
+                    .border(
+                        if (active) 1.5.dp else 0.dp,
+                        if (active) C.Keep else androidx.compose.ui.graphics.Color.Transparent,
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onPick(id) }
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // 配色预览：主色 / 浅底 / 文字 / 强调 四条
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .border(1.dp, C.Line, RoundedCornerShape(6.dp))
+                ) {
+                    Spacer(Modifier.size(width = 11.dp, height = 30.dp).background(pal.Keep))
+                    Spacer(Modifier.size(width = 11.dp, height = 30.dp).background(pal.KeepBg))
+                    Spacer(Modifier.size(width = 11.dp, height = 30.dp).background(pal.Ink))
+                    Spacer(Modifier.size(width = 11.dp, height = 30.dp).background(pal.Delete))
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        Skins.name(id),
+                        color = if (active) C.Keep else C.Ink,
+                        fontSize = 14.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                    )
+                    Text(Skins.desc(id), color = C.Ink3, fontSize = 10.sp)
+                }
+                if (active) {
+                    Text("✓", color = C.Keep, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
 }

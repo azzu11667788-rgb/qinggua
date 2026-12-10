@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 皮肤2 极简留白：黑白极简 + 亮蓝强调点 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#141414"
+        android:pathData="M33,44h42v4H33z" />
+    <path
+        android:fillColor="#141414"
+        android:pathData="M33,54h42v4H33z" />
+    <path
+        android:fillColor="#141414"
+        android:pathData="M33,64h26v4H33z" />
+    <path
+        android:fillColor="#1E5FE8"
+        android:pathData="M66,63a9,9 0 1 0 0,18a9,9 0 1 0 0,-18z" />
+</vector>

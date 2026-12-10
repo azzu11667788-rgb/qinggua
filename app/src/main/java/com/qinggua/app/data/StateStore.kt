@@ -159,6 +159,7 @@ class StateStore(context: Context) {
             trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true,
             videoAutoPlay = if (o.has("autoplay")) o.getBoolean("autoplay") else true,
             themeMode = o.optInt("theme", 0).coerceIn(0, 2),
+            skin = o.optInt("skin", 0).coerceIn(0, 3),
             handbookSeen = o.optBoolean("handbook", false),
             rocketId = o.optString("rocket", "builtin_goldflux"),
             deleteEffect = o.optInt("deleteEffect", 0),
@@ -174,6 +175,7 @@ class StateStore(context: Context) {
         o.put("confirm", s.trashConfirm)
         o.put("autoplay", s.videoAutoPlay)
         o.put("theme", s.themeMode)
+        o.put("skin", s.skin)
         o.put("handbook", s.handbookSeen)
         o.put("rocket", s.rocketId)
         o.put("deleteEffect", s.deleteEffect)

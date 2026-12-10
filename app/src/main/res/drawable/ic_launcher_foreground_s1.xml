@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 皮肤1 墨玉鎏金：金色线条勾勒的瓜与藤 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#E8C97A"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M54,37 C67,37 75,46 75,58 C75,70 67,79 54,79 C41,79 33,70 33,58 C33,46 41,37 54,37 Z" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#CBA85F"
+        android:strokeWidth="2"
+        android:pathData="M54,39 L54,77 M43,42 L43,74 M65,42 L65,74" />
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#E8C97A"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M54,37 C55,31 61,28 67,30" />
+    <path
+        android:fillColor="#E8C97A"
+        android:pathData="M43,54a3,3 0 1 0 0,6a3,3 0 1 0 0,-6z" />
+</vector>
