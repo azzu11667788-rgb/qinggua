@@ -55,11 +55,14 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import coil.compose.AsyncImage
+import com.qinggua.app.R
 import com.qinggua.app.data.AppViewModel
 import com.qinggua.app.data.Bucket
 import com.qinggua.app.data.Lane
@@ -905,8 +908,8 @@ private fun MeritPopup(offsetDp: Float, text: String, onDone: () -> Unit) {
             Text(
                 text = text.ifBlank { "功德 +1" },
                 color = Color(0xFFFFD54F),
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
+                fontFamily = FontFamily(Font(R.font.zcool_kuaile)),
                 modifier = Modifier.offset(y = 168.dp + offsetDp.dp)
             )
         }

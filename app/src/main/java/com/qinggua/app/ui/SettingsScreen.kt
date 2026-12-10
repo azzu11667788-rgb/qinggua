@@ -3,6 +3,7 @@ package com.qinggua.app.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -50,7 +51,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("设置", "清瓜 · 版本 4.0") {
+        ScreenHeader("设置", "清瓜 · 版本 4.1") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }
@@ -62,14 +63,6 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 18.dp, vertical = 16.dp)
         ) {
-            // 皮肤选择（放最前）：切换即刻改变全 App 配色与桌面图标
-            SettingsCard {
-                SkinPicker(s.skin) { id ->
-                    vm.updateSettings { it.copy(skin = id) }
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
             SettingsCard {
                 ChoiceRow(
                     "显示模式",
@@ -79,6 +72,11 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     listOf("跟随系统" to 0, "浅色" to 1, "夜间" to 2)
                 ) { _, value ->
                     vm.updateSettings { it.copy(themeMode = value as Int) }
+                }
+                Divider()
+                // 皮肤作为「显示模式」内的子项：一排紧凑按钮，切换即换配色 + 桌面图标
+                SkinRow(s.skin) { id ->
+                    vm.updateSettings { it.copy(skin = id) }
                 }
                 Divider()
                 ToggleRow(
@@ -319,57 +317,53 @@ private fun Divider() {
     )
 }
 
-/** 皮肤选择：4 个卡片，带配色预览条纹，点选即刻换肤 + 换桌面图标 */
+/** 皮肤选择：作为「显示模式」内的子项，横向 4 个紧凑按钮，带配色小色块，点选即换肤 + 换桌面图标 */
 @Composable
-private fun SkinPicker(current: Int, onPick: (Int) -> Unit) {
+private fun SkinRow(current: Int, onPick: (Int) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-        Text("皮肤", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(4.dp))
-        Text("切换后全 App 配色与桌面图标一起改变", color = C.Ink3, fontSize = 11.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("皮肤", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.width(6.dp))
+            Text("切换后配色与桌面图标一起变", color = C.Ink3, fontSize = 10.sp)
+        }
         Spacer(Modifier.height(12.dp))
-        for (id in 0 until Skins.names.size) {
-            val active = id == current
-            val pal = Skins.preview(id)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (active) C.KeepBg else C.Page)
-                    .border(
-                        if (active) 1.5.dp else 0.dp,
-                        if (active) C.Keep else androidx.compose.ui.graphics.Color.Transparent,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .clickable { onPick(id) }
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // 配色预览：主色 / 浅底 / 文字 / 强调 四条
-                Row(
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (id in 0 until Skins.names.size) {
+                val active = id == current
+                val pal = Skins.preview(id)
+                val short = when (id) { 0 -> "清瓜"; 1 -> "墨金"; 2 -> "留白"; else -> "琉璃" }
+                Column(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .border(1.dp, C.Line, RoundedCornerShape(6.dp))
+                        .weight(1f)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (active) C.KeepBg else C.Page)
+                        .border(
+                            if (active) 1.5.dp else 1.dp,
+                            if (active) C.Keep else C.Line,
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable { onPick(id) }
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(Modifier.size(width = 11.dp, height = 30.dp).background(pal.Keep))
-                    Spacer(Modifier.size(width = 11.dp, height = 30.dp).background(pal.KeepBg))
-                    Spacer(Modifier.size(width = 11.dp, height = 30.dp).background(pal.Ink))
-                    Spacer(Modifier.size(width = 11.dp, height = 30.dp).background(pal.Delete))
-                }
-                Spacer(Modifier.width(12.dp))
-                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(4.dp))
+                            .border(1.dp, C.Line, RoundedCornerShape(4.dp))
+                    ) {
+                        Spacer(Modifier.size(width = 8.dp, height = 16.dp).background(pal.Keep))
+                        Spacer(Modifier.size(width = 8.dp, height = 16.dp).background(pal.Ink))
+                        Spacer(Modifier.size(width = 8.dp, height = 16.dp).background(pal.Delete))
+                    }
+                    Spacer(Modifier.height(6.dp))
                     Text(
-                        Skins.name(id),
-                        color = if (active) C.Keep else C.Ink,
-                        fontSize = 14.sp,
+                        short,
+                        color = if (active) C.Keep else C.Ink2,
+                        fontSize = 12.sp,
                         fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
                     )
-                    Text(Skins.desc(id), color = C.Ink3, fontSize = 10.sp)
-                }
-                if (active) {
-                    Text("✓", color = C.Keep, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
