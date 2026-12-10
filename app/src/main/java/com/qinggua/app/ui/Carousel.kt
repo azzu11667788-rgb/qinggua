@@ -280,7 +280,7 @@ fun CarouselSession(
         }
         val byDistance = (abs(dragDistance) / cardStep).toInt().coerceAtMost(12)
         val pages = maxOf(bySpeed, byDistance, 1)
-        val fastSpec = spring(dampingRatio = 0.65f, stiffness = 2400f)
+        val fastSpec: AnimationSpec<Float> = spring(dampingRatio = 0.65f, stiffness = 2400f)
         var done = 0
         while (done < pages) {
             if (dir < 0 && cursor >= session.size) break
