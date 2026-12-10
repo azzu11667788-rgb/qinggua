@@ -174,6 +174,9 @@ fun CarouselSession(
     // 避免每张都改 cursor 触发重组 + 图片重载（那正是卡顿根源）。
     // slot 为相对起点的目标偏移（0,1,2... 左滑 / 0,-1,-2... 右滑）。
     var flingCards by remember { mutableStateOf<List<Pair<MediaItem, Int>>>(emptyList()) }
+    // 横向手势一旦判定就锁定，避免拖动中途轻微纵向分量导致画面跳回
+    var horizontalLocked by remember { mutableStateOf(false) }
+    val maxFling = 14   // 一次甩动最多跟手/惯性滑过的张数
 
     // 左右翻页动画：用力甩（|vx| > 900px/s）用高刚度、低阻尼的弹簧，
     // 更快到位且带明显 Q 弹回弹；轻滑用平稳弹簧，不晃眼。
@@ -266,72 +269,89 @@ fun CarouselSession(
     }
 
     /**
-     * 惯性连翻（流畅版）：一次甩动连续刷过多张。
-     * 关键：动画期间 cursor 不逐张变化，而是把要翻的卡一次性铺开成 flingCards，
-     * 用一条连续的 page 动画让它们整体位移——不重组、不重载图片、不写盘。
-     * 动画结束后一次性批量提交分类数据并跳光标，最后弹性收尾。
+     * 拖动开始判定为横向时，一次性铺开滑动方向上要用的卡（跳过回收箱）。
+     * 之后跟手阶段只改 pageVal（graphicsLayer 实时读取），不重组、不重载图片。
+     * slot 相对当前 cursor：当前卡 0，左滑方向 +1/+2...，右滑方向 -1/-2...，反方向留 1 张供小幅回让。
+     */
+    fun prepareFling(dir: Int) {
+        val cards = mutableListOf<Pair<MediaItem, Int>>()
+        session.getOrNull(cursor)?.let { cards += it to 0 }
+        // 反方向留一张，手指小幅回让时不至于空白
+        val back = cursor - dir
+        if (back in session.indices) session.getOrNull(back)?.let { cards += it to dir }
+        // 滑动方向铺 maxFling 张（跳过 trash）
+        var idx = cursor
+        var n = 0
+        while (n < maxFling) {
+            idx += dir
+            if (idx !in session.indices) break
+            if (vm.bucketOf(session[idx].id) == Bucket.TRASH) continue
+            n++
+            cards += session[idx] to (-dir * n)
+        }
+        flingCards = cards
+    }
+
+    /**
+     * 甩动收尾：拖动阶段画面已跟手滑到 pageVal（相对旧 cursor 的张数，带小数）。
+     * 这里叠加惯性、吸附到整数张，弹性收尾后一次性批量提交数据（只写一次盘）。
      * dir: -1 左滑(推进/保留)  1 右滑(回看)
      */
-    suspend fun flingHorizontal(dir: Int, vx: Float, dragDistance: Float) {
+    suspend fun flingHorizontal(dir: Int, vx: Float) {
         val speed = abs(vx)
-        val bySpeed = when {
-            speed > 3600f -> 12
-            speed > 2800f -> 9
-            speed > 2000f -> 7
-            speed > 1400f -> 5
-            speed > 1000f -> 3
-            speed > 650f  -> 2
-            else -> 1
+        val extra = when {
+            speed > 3600f -> 8
+            speed > 2800f -> 6
+            speed > 2000f -> 4
+            speed > 1400f -> 3
+            speed > 900f  -> 2
+            else -> 0
         }
-        val byDistance = (abs(dragDistance) / cardStep).toInt().coerceAtMost(12)
-        val pages = maxOf(bySpeed, byDistance, 1)
-
-        // 收集本次要滑过的卡片（从当前位置起，跳过回收箱里的图）
-        val picked = mutableListOf<Int>()
-        var i = cursor
-        while (picked.size < pages) {
-            if (dir < 0) {
-                val t = i + 1
-                if (t >= session.size) break
-                if (vm.bucketOf(session[t].id) != Bucket.TRASH) { picked += t; i = t } else i = t
-            } else {
-                val t = i - 1
-                if (t < 0) break
-                if (vm.bucketOf(session[t].id) != Bucket.TRASH) { picked += t; i = t } else i = t
-            }
-        }
-        val moved = picked.size
-        if (moved == 0) {
+        // 方向侧实际铺出的可用张数
+        val avail = flingCards.count { (_, slot) -> if (dir < 0) slot > 0 else slot < 0 }
+        if (avail == 0) {
+            flingCards = emptyList(); horizontalLocked = false
             page.animateTo(0f, swipeSpec(vx)) { pageVal = value }
             return
         }
-        val finalCursor = picked.last()
+        // 跟手张数（取绝对值）+ 惯性，慢滑自然吸附到 1 张
+        val dragged = abs(pageVal)
+        val raw = if (dragged + extra <= 0.5f) 1 else kotlin.math.round(dragged + extra).toInt()
+        val steps = raw.coerceIn(1, avail)
 
-        // 把要展示的卡一次性铺开：当前卡 slot=0，其余按方向 ±1、±2...
-        // 当前卡也带上，保证动画第一帧画面不变
-        val cards = mutableListOf<Pair<MediaItem, Int>>()
-        session.getOrNull(cursor)?.let { cards += it to 0 }
-        picked.forEachIndexed { idx, pos ->
-            session.getOrNull(pos)?.let { cards += it to (if (dir < 0) idx + 1 else -(idx + 1)) }
+        // 收集实际要处理的 index（跳过 trash），与 prepareFling 顺序一致
+        val picked = mutableListOf<Int>()
+        var i = cursor
+        while (picked.size < steps) {
+            i += dir
+            if (i !in session.indices) break
+            if (vm.bucketOf(session[i].id) == Bucket.TRASH) continue
+            picked += i
         }
-        flingCards = cards
-
-        // 一条连续动画：从 0 滑到 ±moved，带弹性收尾
+        val moved = picked.size
+        if (moved == 0) {
+            flingCards = emptyList(); horizontalLocked = false
+            page.animateTo(0f, swipeSpec(vx)) { pageVal = value }
+            return
+        }
         val target = (if (dir < 0) moved else -moved).toFloat()
-        page.snapTo(0f); pageVal = 0f
+
+        // 从当前跟手位置弹性收尾
+        page.snapTo(pageVal)
         page.animateTo(target, swipeSpec(vx)) { pageVal = value }
 
-        // 动画结束：一次性提交数据（左滑保留 / 右滑仅移动光标），只写一次盘
+        // 一次性提交：左滑把划过的张全标记保留 / 右滑仅移动光标
         if (dir < 0) {
             val ids = picked.mapNotNull { session.getOrNull(it)?.id }
-            vm.swipeKeepRange(ids, lane, cursor, finalCursor)
+            vm.swipeKeepRange(ids, lane, cursor, picked.last())
         } else {
-            vm.setCursor(lane, finalCursor)
+            vm.setCursor(lane, picked.last())
         }
-        cursor = finalCursor
+        cursor = picked.last()
         page.snapTo(0f); pageVal = 0f
         vert.snapTo(0f); vertVal = 0f
         flingCards = emptyList()
+        horizontalLocked = false
     }
 
     // 顶部栏提到最上层：手势 Box 是 fillMaxSize 会盖住 banner，
@@ -356,9 +376,15 @@ fun CarouselSession(
                         dragX += amount.x
                         dragY += amount.y
                         if (abs(dragX) > abs(dragY)) {
-                            pageVal = (-dragX / cardStep).coerceIn(-1.2f, 1.2f)
-                            vertVal = 0f   // 横向主导时清纵向，杜绝双轴叠加导致回不正
-                        } else {
+                            // 首次判定为横向：一次性铺开滑动方向上的卡，之后跟手滚动不重组
+                            if (!horizontalLocked) {
+                                horizontalLocked = true
+                                prepareFling(if (dragX < 0) -1 else 1)
+                            }
+                            // 跟手滚动：拖多少张画面就走多少张（相对旧 cursor），最多 maxFling
+                            pageVal = (-dragX / cardStep).coerceIn(-maxFling.toFloat(), maxFling.toFloat())
+                            vertVal = 0f
+                        } else if (!horizontalLocked) {
                             vertVal = dragY.coerceIn(-cardStep * 1.4f, cardStep * 1.4f)
                             pageVal = 0f
                         }
@@ -375,6 +401,7 @@ fun CarouselSession(
                                 dragX = 0f; dragY = 0f
                                 page.snapTo(0f); pageVal = 0f
                                 vert.snapTo(0f); vertVal = 0f
+                                flingCards = emptyList(); horizontalLocked = false
                                 return@launch
                             }
                             // 筛完一组后的完成态：左右滑可以回到未删除的图片回看
@@ -402,27 +429,34 @@ fun CarouselSession(
                                 page.snapTo(0f); pageVal = 0f
                                 vert.snapTo(0f); vertVal = 0f
                                 dragX = 0f; dragY = 0f
+                                flingCards = emptyList(); horizontalLocked = false
                                 busy = false
                                 return@launch
                             }
+                            // 已锁定横向时，忽略末段可能混入的纵向分量，强制按横向收尾
+                            val judgeY = if (horizontalLocked) 0f else dragY
                             when {
-                                abs(dragX) > abs(dragY) && dragX < -threshold -> {
+                                abs(dragX) > abs(judgeY) && dragX < -threshold -> {
                                     busy = true
-                                    // 惯性连翻：甩得越快翻得越多，中间快速划过，最后一张弹性停住
-                                    flingHorizontal(-1, velX, dragX)
-                                    page.snapTo(0f); pageVal = 0f
-                                    vert.snapTo(0f); vertVal = 0f   // 清掉残留的纵向位移，保证下一张回正
-                                    busy = false
-                                }
-                                abs(dragX) > abs(dragY) && dragX > threshold -> {
-                                    busy = true
-                                    // 右滑回看同样支持惯性连翻多张
-                                    flingHorizontal(1, velX, dragX)
+                                    // 左滑：跟手已滑多张，收尾叠加惯性、吸附停住
+                                    if (!horizontalLocked) { horizontalLocked = true; prepareFling(-1) }
+                                    flingHorizontal(-1, velX)
                                     page.snapTo(0f); pageVal = 0f
                                     vert.snapTo(0f); vertVal = 0f
+                                    flingCards = emptyList(); horizontalLocked = false
                                     busy = false
                                 }
-                                abs(dragY) > abs(dragX) && dragY < -threshold -> {
+                                abs(dragX) > abs(judgeY) && dragX > threshold -> {
+                                    busy = true
+                                    // 右滑回看：同样跟手 + 惯性
+                                    if (!horizontalLocked) { horizontalLocked = true; prepareFling(1) }
+                                    flingHorizontal(1, velX)
+                                    page.snapTo(0f); pageVal = 0f
+                                    vert.snapTo(0f); vertVal = 0f
+                                    flingCards = emptyList(); horizontalLocked = false
+                                    busy = false
+                                }
+                                abs(judgeY) > abs(dragX) && dragY < -threshold -> {
                                     // 删除：飞出卡交给独立覆盖层，列表只做快速翻页，立即可以继续操作
                                     busy = true
                                     val item = session.getOrNull(cursor)
@@ -442,7 +476,7 @@ fun CarouselSession(
                                     vert.snapTo(0f); vertVal = 0f   // 关键：上滑残留在 vertVal，必须清零否则下一张偏上
                                     busy = false
                                 }
-                                abs(dragY) > abs(dragX) && dragY > threshold -> {
+                                abs(judgeY) > abs(dragX) && dragY > threshold -> {
                                     busy = true
                                     vert.animateTo(cardStep * 1.3f, tween(130, easing = FastOutSlowInEasing)) { vertVal = value }
                                     advance(SwipeAction.PENDING)
@@ -451,8 +485,15 @@ fun CarouselSession(
                                     busy = false
                                 }
                                 else -> {
-                                    page.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { pageVal = value }
-                                    vert.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { vertVal = value }
+                                    // 跟手滑动未达阈值：从当前位置弹回原位，恢复普通三图
+                                    if (horizontalLocked) {
+                                        page.snapTo(pageVal)
+                                        page.animateTo(0f, swipeSpec(velX)) { pageVal = value }
+                                        flingCards = emptyList(); horizontalLocked = false
+                                    } else {
+                                        page.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { pageVal = value }
+                                        vert.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { vertVal = value }
+                                    }
                                 }
                             }
                             dragX = 0f; dragY = 0f
@@ -460,9 +501,11 @@ fun CarouselSession(
                     },
                     onDragCancel = {
                         scope.launch {
+                            page.snapTo(pageVal)
                             page.animateTo(0f, tween(90)) { pageVal = value }
                             vert.animateTo(0f, tween(90)) { vertVal = value }
                             dragX = 0f; dragY = 0f
+                            flingCards = emptyList(); horizontalLocked = false
                         }
                     }
                 )
