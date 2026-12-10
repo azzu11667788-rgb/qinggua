@@ -51,7 +51,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("设置", "清瓜 · 版本 4.1") {
+        ScreenHeader("设置", "清瓜 · 版本 4.2") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }
@@ -74,7 +74,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                     vm.updateSettings { it.copy(themeMode = value as Int) }
                 }
                 Divider()
-                // 皮肤作为「显示模式」内的子项：一排紧凑按钮，切换即换配色 + 桌面图标
+                // 皮肤作为「显示模式」内的子项：一排紧凑按钮，切换即刻换配色，无需重启
                 SkinRow(s.skin) { id ->
                     vm.updateSettings { it.copy(skin = id) }
                 }
@@ -317,7 +317,7 @@ private fun Divider() {
     )
 }
 
-/** 皮肤选择：作为「显示模式」内的子项，横向 4 个紧凑按钮，带配色小色块，点选即换肤 + 换桌面图标 */
+/** 皮肤选择：作为「显示模式」内的子项，横向 4 个紧凑按钮，带配色小色块，点选即换肤，无需重启 */
 @Composable
 private fun SkinRow(current: Int, onPick: (Int) -> Unit) {
     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
