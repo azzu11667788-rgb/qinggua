@@ -522,10 +522,10 @@ fun CarouselSession(
         if (flingCards.isNotEmpty()) {
             // 惯性连翻：整组卡一次铺开，靠 pageVal 连续位移，动画期间不重组、不重载图片
             flingCards.forEach { (item, slot) ->
-                // key 前缀与正常三图模式一致（slot0=c_ / 负=p_ / 正=n_），
-                // 拖动切入跟手模式时中心图直接复用，不重新加载、不闪黑。
-                val prefix = if (slot == 0) "c" else if (slot < 0) "p" else "n"
-                key("${prefix}_${item.id}") {
+                // key 只用 item.id，不带角色前缀。这样同一张图无论处于
+                // prev/cur/next 还是跟手的某个 slot，key 都一致，切模式/收尾后
+                // Compose 复用同一实例，不重建、不重载图片、不闪黑。
+                key(item.id) {
                     CarouselCard(
                         item = item, slot = slot, pageProvider = { pageVal }, vertProvider = { vertVal },
                         cardStepPx = cardStep, isCenter = slot == 0, centerLiftPx = centerLiftPx,
@@ -538,7 +538,7 @@ fun CarouselSession(
             return@Box
         } else {
             prev?.let { item ->
-                key("p_${item.id}") {
+                key(item.id) {
                     CarouselCard(
                         item = item, slot = -1, pageProvider = { pageVal }, vertProvider = { vertVal },
                         cardStepPx = cardStep, isCenter = false, centerLiftPx = centerLiftPx,
@@ -547,7 +547,7 @@ fun CarouselSession(
                 }
             }
             next?.let { item ->
-                key("n_${item.id}") {
+                key(item.id) {
                     CarouselCard(
                         item = item, slot = 1, pageProvider = { pageVal }, vertProvider = { vertVal },
                         cardStepPx = cardStep, isCenter = false, centerLiftPx = centerLiftPx,
@@ -555,7 +555,7 @@ fun CarouselSession(
                     )
                 }
             }
-            key("c_${cur.id}") {
+            key(cur.id) {
                 CarouselCard(
                     item = cur, slot = 0, pageProvider = { pageVal }, vertProvider = { vertVal },
                     cardStepPx = cardStep, isCenter = true, centerLiftPx = centerLiftPx,

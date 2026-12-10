@@ -18,6 +18,7 @@ class StateStore(context: Context) {
         private const val K_UNDO = "undo"            // [ { desc, entries:[...] }, ... ]
         private const val K_FILTER = "filter"
         private const val K_SETTINGS = "settings"
+        private const val K_EFFECT_MIGRATED = "effectDefaultMigrated"  // 删除特效默认改为功德+1 的一次性迁移标记
     }
 
     // ---------- 分类状态 ----------
@@ -165,7 +166,14 @@ class StateStore(context: Context) {
             skin = o.optInt("skin", 0).coerceIn(0, 3),
             handbookSeen = o.optBoolean("handbook", false),
             rocketId = o.optString("rocket", "builtin_goldflux"),
-            deleteEffect = o.optInt("deleteEffect", 0),
+            // 默认特效改为功德+1：老存档里仍是旧默认值(火箭=0，即从未改过)才迁移；
+            // 手动选过其它特效(非0)则保留用户选择。迁移只执行一次。
+            deleteEffect = o.optInt("deleteEffect", 4).let { eff ->
+                if (!prefs.getBoolean(K_EFFECT_MIGRATED, false)) {
+                    prefs.edit().putBoolean(K_EFFECT_MIGRATED, true).apply()
+                    if (eff == 0) 4 else eff
+                } else eff
+            },
             meritText = o.optString("meritText", "功德 +1").ifBlank { "功德 +1" }
         )
     } catch (e: Exception) { Settings() }
