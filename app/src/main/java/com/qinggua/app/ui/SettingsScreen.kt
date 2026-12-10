@@ -51,7 +51,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("设置", "清瓜 · 版本 4.5") {
+        ScreenHeader("设置", "清瓜 · 版本 4.6") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }

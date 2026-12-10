@@ -260,6 +260,42 @@ fun CarouselSession(
         vm.setCursor(lane, cursor)
     }
 
+    /**
+     * 惯性连翻：一次甩动连续刷过多张，越用力翻得越多。
+     * - 中间张：高刚度弹簧，快速带轻微回弹地划过
+     * - 最后一张：swipeSpec 明显回弹，弹性停稳
+     * - 拖动距离也计入张数，慢速长拖同样能翻多张
+     * dir: -1 左滑(推进/保留)  1 右滑(回看)
+     */
+    suspend fun flingHorizontal(dir: Int, vx: Float, dragDistance: Float) {
+        val speed = abs(vx)
+        val bySpeed = when {
+            speed > 3600f -> 12
+            speed > 2800f -> 9
+            speed > 2000f -> 7
+            speed > 1400f -> 5
+            speed > 1000f -> 3
+            speed > 650f  -> 2
+            else -> 1
+        }
+        val byDistance = (abs(dragDistance) / cardStep).toInt().coerceAtMost(12)
+        val pages = maxOf(bySpeed, byDistance, 1)
+        val fastSpec = spring(dampingRatio = 0.65f, stiffness = 2400f)
+        var done = 0
+        while (done < pages) {
+            if (dir < 0 && cursor >= session.size) break
+            if (dir > 0 && cursor <= 0) break
+            done++
+            val last = done == pages
+            val target = if (dir < 0) 1f else -1f
+            val spec = if (last) swipeSpec(vx) else fastSpec
+            page.animateTo(target, spec) { pageVal = value }
+            if (dir < 0) advance(SwipeAction.KEEP) else goBack()
+            page.snapTo(0f); pageVal = 0f
+            vert.snapTo(0f); vertVal = 0f
+        }
+    }
+
     // 顶部栏提到最上层：手势 Box 是 fillMaxSize 会盖住 banner，
     // 导致撤销/筛选/刷新等按钮点击被手势层吞掉。zIndex 保证按钮优先命中。
     Box(modifier = Modifier.zIndex(10f)) { banner() }
@@ -334,16 +370,16 @@ fun CarouselSession(
                             when {
                                 abs(dragX) > abs(dragY) && dragX < -threshold -> {
                                     busy = true
-                                    page.animateTo(1f, swipeSpec(velX)) { pageVal = value }
-                                    advance(SwipeAction.KEEP)
+                                    // 惯性连翻：甩得越快翻得越多，中间快速划过，最后一张弹性停住
+                                    flingHorizontal(-1, velX, dragX)
                                     page.snapTo(0f); pageVal = 0f
                                     vert.snapTo(0f); vertVal = 0f   // 清掉残留的纵向位移，保证下一张回正
                                     busy = false
                                 }
                                 abs(dragX) > abs(dragY) && dragX > threshold -> {
                                     busy = true
-                                    page.animateTo(-1f, swipeSpec(velX)) { pageVal = value }
-                                    goBack()
+                                    // 右滑回看同样支持惯性连翻多张
+                                    flingHorizontal(1, velX, dragX)
                                     page.snapTo(0f); pageVal = 0f
                                     vert.snapTo(0f); vertVal = 0f
                                     busy = false
