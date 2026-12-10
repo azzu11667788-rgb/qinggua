@@ -38,10 +38,10 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.qinggua.app.data.AppViewModel
 
-/** 灵敏度档位：高最灵敏（默认），中比旧版中更灵敏，低等于旧版中 */
+/** 灵敏度档位：高最灵敏（默认），阈值越小越灵敏 */
 private fun sensitivityLabel(value: Float): String = when {
-    kotlin.math.abs(value - 0.12f) < 0.005f -> "高"
-    kotlin.math.abs(value - 0.18f) < 0.005f -> "中"
+    kotlin.math.abs(value - 0.05f) < 0.006f -> "高"
+    kotlin.math.abs(value - 0.08f) < 0.006f -> "中"
     else -> "低"
 }
 
@@ -51,7 +51,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("设置", "清瓜 · 版本 4.3") {
+        ScreenHeader("设置", "清瓜 · 版本 4.4") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }
@@ -88,7 +88,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 ChoiceRow(
                     "手势灵敏度",
                     currentLabel = sensitivityLabel(s.gestureSensitivity),
-                    listOf("低" to 0.26f, "中" to 0.18f, "高" to 0.12f)
+                    listOf("低" to 0.12f, "中" to 0.08f, "高" to 0.05f)
                 ) { _, value ->
                     vm.updateSettings { it.copy(gestureSensitivity = value as Float) }
                 }
@@ -324,7 +324,7 @@ private fun SkinRow(current: Int, onPick: (Int) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("皮肤", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.width(6.dp))
-            Text("切换后配色与桌面图标一起变", color = C.Ink3, fontSize = 10.sp)
+            Text("切换后立即改变 App 配色", color = C.Ink3, fontSize = 10.sp)
         }
         Spacer(Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

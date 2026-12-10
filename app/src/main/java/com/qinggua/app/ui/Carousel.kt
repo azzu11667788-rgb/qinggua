@@ -109,7 +109,7 @@ fun CarouselSession(
     val density = LocalDensity.current
     val screenPx = with(density) { configuration.screenWidthDp.dp.toPx() }
     val cardStep = screenPx * 0.50f              // 卡片间距收紧，左右露出更少
-    val threshold = screenPx * sensitivity
+    val baseThreshold = screenPx * sensitivity
     // banner 占据顶部，卡片整体下移补偿，使中间卡落在可视区正中
     val centerLiftPx = with(density) { (-30).dp.toPx() }
     val flightPx = with(density) { configuration.screenHeightDp.dp.toPx() * 1.35f }
@@ -164,6 +164,9 @@ fun CarouselSession(
     var busy by remember { mutableStateOf(false) }
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
+    var lastDragTime by remember { mutableLongStateOf(0L) }
+    var velX by remember { mutableFloatStateOf(0f) }
+    var velY by remember { mutableFloatStateOf(0f) }
 
     // 飞出的卡：独立覆盖层，每个实例自带动画状态，播完自动移除
     val flyers = remember { mutableStateListOf<Flyer>() }
@@ -258,6 +261,13 @@ fun CarouselSession(
                     onDrag = { change, amount ->
                         if (!canSwipe || busy) return@detectDragGestures
                         change.consume()
+                        val now = change.uptimeMillis
+                        if (lastDragTime > 0L) {
+                            val dt = (now - lastDragTime).coerceAtLeast(1L)
+                            velX = amount.x * 1000f / dt
+                            velY = amount.y * 1000f / dt
+                        }
+                        lastDragTime = now
                         dragX += amount.x
                         dragY += amount.y
                         if (abs(dragX) > abs(dragY)) {
@@ -269,6 +279,12 @@ fun CarouselSession(
                         }
                     },
                     onDragEnd = {
+                        // 甩动快时进一步降低触发距离，轻扫即可切换
+                        val speed = kotlin.math.hypot(velX, velY)
+                        val threshold = if (speed > 900f) baseThreshold * 0.4f
+                                        else if (speed > 450f) baseThreshold * 0.65f
+                                        else baseThreshold
+                        lastDragTime = 0L
                         scope.launch {
                             if (!canSwipe || busy) {
                                 dragX = 0f; dragY = 0f

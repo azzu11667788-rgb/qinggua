@@ -7,6 +7,7 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
@@ -188,8 +189,12 @@ fun QingGuaTheme(
     skin: Int = Skins.FRESH,
     content: @Composable () -> Unit
 ) {
-    C.setSkin(skin)
-    C.setDark(darkTheme)
+    // 必须在组合提交后再写全局 State：组合期间写会被同帧读取覆盖，
+    // 导致夜间模式下切皮肤颜色不刷新（浅色模式碰巧正常）。
+    SideEffect {
+        C.setSkin(skin)
+        C.setDark(darkTheme)
+    }
     MaterialTheme(
         colorScheme = schemeFor(Skins.palette(skin, darkTheme), darkTheme),
         typography = AppTypography,

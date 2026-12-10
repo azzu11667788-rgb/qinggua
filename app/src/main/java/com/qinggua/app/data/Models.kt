@@ -92,7 +92,7 @@ fun FilterState.matchesDate(timeMs: Long): Boolean {
 /** 用户设置 */
 data class Settings(
     val unlockEnabled: Boolean = false,
-    val gestureSensitivity: Float = 0.12f,   // 触发滑动的屏幕宽度比例：高=0.12、中=0.18、低=0.26
+    val gestureSensitivity: Float = 0.05f,   // 触发滑动的屏幕宽度比例：高=0.05、中=0.08、低=0.12（越小越灵敏）
     val undoLimit: Int = 20,
     val trashConfirm: Boolean = true,
     val videoAutoPlay: Boolean = true,

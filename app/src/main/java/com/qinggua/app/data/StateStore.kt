@@ -148,12 +148,15 @@ class StateStore(context: Context) {
         val o = JSONObject(prefs.getString(K_SETTINGS, "{}") ?: "{}")
         Settings(
             unlockEnabled = o.optBoolean("unlock", false),
-            // 旧档位 0.20/0.28/0.35 自动升级为更灵敏的 0.12/0.18/0.26
-            gestureSensitivity = when (val old = o.optDouble("sens", 0.12).toFloat()) {
-                in 0.19f..0.21f -> 0.12f
-                in 0.27f..0.29f -> 0.18f
-                in 0.34f..0.36f -> 0.26f
-                else -> old.coerceIn(0.10f, 0.7f)
+            // 旧档位逐级升级为更灵敏：0.20/0.28/0.35 → 0.12/0.18/0.26 → 0.05/0.08/0.12
+            gestureSensitivity = when (val old = o.optDouble("sens", 0.05).toFloat()) {
+                in 0.19f..0.21f -> 0.05f
+                in 0.27f..0.29f -> 0.08f
+                in 0.34f..0.36f -> 0.12f
+                in 0.11f..0.13f -> 0.05f   // 上一版"高"
+                in 0.17f..0.19f -> 0.08f   // 上一版"中"
+                in 0.25f..0.27f -> 0.12f   // 上一版"低"
+                else -> old.coerceIn(0.04f, 0.7f)
             },
             undoLimit = o.optInt("undoLimit", 20).coerceIn(1, 100),
             trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true,
