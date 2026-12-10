@@ -178,6 +178,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         )
     }
 
+    /**
+     * 惯性连翻批量提交：一次动作把多张标记为保留，只写一次盘、只压一条撤销记录。
+     * cursorAfter 为连翻结束后的新光标；ids 为需要保留的项（已是 KEPT 的会被忽略）。
+     */
+    fun swipeKeepRange(ids: Collection<Long>, lane: Lane, cursorBefore: Int, cursorAfter: Int) {
+        val pending = ids.filter { bucketOf(it) == Bucket.UNREVIEWED }
+        if (pending.isEmpty()) {
+            setCursor(lane, cursorAfter)
+            return
+        }
+        val entries = pending.map { UndoEntry(it, Bucket.UNREVIEWED, lane, cursorBefore) }
+        val next = _buckets.value.toMutableMap()
+        pending.forEach { next[it] = Bucket.KEPT }
+        _buckets.value = next
+        store.saveBuckets(next)
+        pushUndo(UndoBatch(entries, "已保留 ${pending.size} 张"))
+        setCursor(lane, cursorAfter)
+    }
+
     private fun moveTo(ids: Collection<Long>, bucket: Bucket) {
         val next = _buckets.value.toMutableMap()
         ids.forEach { next[it] = bucket }

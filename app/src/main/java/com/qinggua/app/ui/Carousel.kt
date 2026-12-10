@@ -170,6 +170,11 @@ fun CarouselSession(
     var velX by remember { mutableFloatStateOf(0f) }
     var velY by remember { mutableFloatStateOf(0f) }
 
+    // 惯性连翻期间展示的卡片：动画时 cursor 不动，靠这组卡连续位移，
+    // 避免每张都改 cursor 触发重组 + 图片重载（那正是卡顿根源）。
+    // slot 为相对起点的目标偏移（0,1,2... 左滑 / 0,-1,-2... 右滑）。
+    var flingCards by remember { mutableStateOf<List<Pair<MediaItem, Int>>>(emptyList()) }
+
     // 左右翻页动画：用力甩（|vx| > 900px/s）用高刚度、低阻尼的弹簧，
     // 更快到位且带明显 Q 弹回弹；轻滑用平稳弹簧，不晃眼。
     // 速度直接反馈到手感：甩得越用力，翻页越干脆、越弹。
@@ -261,10 +266,10 @@ fun CarouselSession(
     }
 
     /**
-     * 惯性连翻：一次甩动连续刷过多张，越用力翻得越多。
-     * - 中间张：高刚度弹簧，快速带轻微回弹地划过
-     * - 最后一张：swipeSpec 明显回弹，弹性停稳
-     * - 拖动距离也计入张数，慢速长拖同样能翻多张
+     * 惯性连翻（流畅版）：一次甩动连续刷过多张。
+     * 关键：动画期间 cursor 不逐张变化，而是把要翻的卡一次性铺开成 flingCards，
+     * 用一条连续的 page 动画让它们整体位移——不重组、不重载图片、不写盘。
+     * 动画结束后一次性批量提交分类数据并跳光标，最后弹性收尾。
      * dir: -1 左滑(推进/保留)  1 右滑(回看)
      */
     suspend fun flingHorizontal(dir: Int, vx: Float, dragDistance: Float) {
@@ -280,20 +285,53 @@ fun CarouselSession(
         }
         val byDistance = (abs(dragDistance) / cardStep).toInt().coerceAtMost(12)
         val pages = maxOf(bySpeed, byDistance, 1)
-        val fastSpec: AnimationSpec<Float> = spring(dampingRatio = 0.65f, stiffness = 2400f)
-        var done = 0
-        while (done < pages) {
-            if (dir < 0 && cursor >= session.size) break
-            if (dir > 0 && cursor <= 0) break
-            done++
-            val last = done == pages
-            val target = if (dir < 0) 1f else -1f
-            val spec = if (last) swipeSpec(vx) else fastSpec
-            page.animateTo(target, spec) { pageVal = value }
-            if (dir < 0) advance(SwipeAction.KEEP) else goBack()
-            page.snapTo(0f); pageVal = 0f
-            vert.snapTo(0f); vertVal = 0f
+
+        // 收集本次要滑过的卡片（从当前位置起，跳过回收箱里的图）
+        val picked = mutableListOf<Int>()
+        var i = cursor
+        while (picked.size < pages) {
+            if (dir < 0) {
+                val t = i + 1
+                if (t >= session.size) break
+                if (vm.bucketOf(session[t].id) != Bucket.TRASH) { picked += t; i = t } else i = t
+            } else {
+                val t = i - 1
+                if (t < 0) break
+                if (vm.bucketOf(session[t].id) != Bucket.TRASH) { picked += t; i = t } else i = t
+            }
         }
+        val moved = picked.size
+        if (moved == 0) {
+            page.animateTo(0f, swipeSpec(vx)) { pageVal = value }
+            return
+        }
+        val finalCursor = picked.last()
+
+        // 把要展示的卡一次性铺开：当前卡 slot=0，其余按方向 ±1、±2...
+        // 当前卡也带上，保证动画第一帧画面不变
+        val cards = mutableListOf<Pair<MediaItem, Int>>()
+        session.getOrNull(cursor)?.let { cards += it to 0 }
+        picked.forEachIndexed { idx, pos ->
+            session.getOrNull(pos)?.let { cards += it to (if (dir < 0) idx + 1 else -(idx + 1)) }
+        }
+        flingCards = cards
+
+        // 一条连续动画：从 0 滑到 ±moved，带弹性收尾
+        val target = (if (dir < 0) moved else -moved).toFloat()
+        page.snapTo(0f); pageVal = 0f
+        page.animateTo(target, swipeSpec(vx)) { pageVal = value }
+
+        // 动画结束：一次性提交数据（左滑保留 / 右滑仅移动光标），只写一次盘
+        if (dir < 0) {
+            val ids = picked.mapNotNull { session.getOrNull(it)?.id }
+            vm.swipeKeepRange(ids, lane, cursor, finalCursor)
+        } else {
+            vm.setCursor(lane, finalCursor)
+        }
+        cursor = finalCursor
+        page.snapTo(0f); pageVal = 0f
+        vert.snapTo(0f); vertVal = 0f
+        flingCards = emptyList()
     }
 
     // 顶部栏提到最上层：手势 Box 是 fillMaxSize 会盖住 banner，
@@ -430,34 +468,46 @@ fun CarouselSession(
                 )
             }
     ) {
-        if (cur == null) {
+        if (flingCards.isNotEmpty()) {
+            // 惯性连翻：整组卡一次铺开，靠 pageVal 连续位移，动画期间不重组、不重载图片
+            flingCards.forEach { (item, slot) ->
+                key("f_${item.id}") {
+                    CarouselCard(
+                        item = item, slot = slot, pageProvider = { pageVal }, vertProvider = { vertVal },
+                        cardStepPx = cardStep, isCenter = slot == 0, centerLiftPx = centerLiftPx,
+                        videoAutoPlay = false, onRequestLandscape = {}
+                    )
+                }
+            }
+        } else if (cur == null) {
             CarouselEmpty(onFilter = { vm.notify("可以点右上角筛选换个条件") })
             return@Box
-        }
-        prev?.let { item ->
-            key("p_${item.id}") {
+        } else {
+            prev?.let { item ->
+                key("p_${item.id}") {
+                    CarouselCard(
+                        item = item, slot = -1, pageProvider = { pageVal }, vertProvider = { vertVal },
+                        cardStepPx = cardStep, isCenter = false, centerLiftPx = centerLiftPx,
+                        videoAutoPlay = false, onRequestLandscape = {}
+                    )
+                }
+            }
+            next?.let { item ->
+                key("n_${item.id}") {
+                    CarouselCard(
+                        item = item, slot = 1, pageProvider = { pageVal }, vertProvider = { vertVal },
+                        cardStepPx = cardStep, isCenter = false, centerLiftPx = centerLiftPx,
+                        videoAutoPlay = false, onRequestLandscape = {}
+                    )
+                }
+            }
+            key("c_${cur.id}") {
                 CarouselCard(
-                    item = item, slot = -1, pageProvider = { pageVal }, vertProvider = { vertVal },
-                    cardStepPx = cardStep, isCenter = false, centerLiftPx = centerLiftPx,
-                    videoAutoPlay = false, onRequestLandscape = {}
+                    item = cur, slot = 0, pageProvider = { pageVal }, vertProvider = { vertVal },
+                    cardStepPx = cardStep, isCenter = true, centerLiftPx = centerLiftPx,
+                    videoAutoPlay = videoAutoPlay, onRequestLandscape = { onRequestLandscape(cur) }
                 )
             }
-        }
-        next?.let { item ->
-            key("n_${item.id}") {
-                CarouselCard(
-                    item = item, slot = 1, pageProvider = { pageVal }, vertProvider = { vertVal },
-                    cardStepPx = cardStep, isCenter = false, centerLiftPx = centerLiftPx,
-                    videoAutoPlay = false, onRequestLandscape = {}
-                )
-            }
-        }
-        key("c_${cur.id}") {
-            CarouselCard(
-                item = cur, slot = 0, pageProvider = { pageVal }, vertProvider = { vertVal },
-                cardStepPx = cardStep, isCenter = true, centerLiftPx = centerLiftPx,
-                videoAutoPlay = videoAutoPlay, onRequestLandscape = { onRequestLandscape(cur) }
-            )
         }
 
         // 飞出的卡 + 火箭：完全独立的层，不读取 page/flight 之外的任何会话状态
@@ -534,11 +584,9 @@ private fun CarouselCard(
             .fillMaxSize()
             .graphicsLayer {
                 val p = pageProvider()
-                val baseX = when (slot) {
-                    0 -> -p
-                    1 -> 1f - p
-                    else -> -1f - p
-                }
+                // slot 为相对当前位置的偏移：0 居中，±1/±2... 依次排列。
+                // baseX = slot - p：p 从 0 连续增到 moved 时，slot=moved 的卡滑到正中。
+                val baseX = slot.toFloat() - p
                 translationX = baseX * cardStepPx
                 translationY = (if (slot == 0) vertProvider() else 0f) - centerLiftPx
                 rotationZ = 0f
