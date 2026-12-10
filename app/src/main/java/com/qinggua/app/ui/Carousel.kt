@@ -8,6 +8,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -168,6 +170,15 @@ fun CarouselSession(
     var velX by remember { mutableFloatStateOf(0f) }
     var velY by remember { mutableFloatStateOf(0f) }
 
+    // 左右翻页动画：用力甩（|vx| > 900px/s）用高刚度、低阻尼的弹簧，
+    // 更快到位且带明显 Q 弹回弹；轻滑用平稳弹簧，不晃眼。
+    // 速度直接反馈到手感：甩得越用力，翻页越干脆、越弹。
+    fun swipeSpec(vx: Float): AnimationSpec<Float> {
+        val hard = abs(vx) > 900f
+        return if (hard) spring(dampingRatio = 0.5f, stiffness = 1900f)
+               else spring(dampingRatio = 0.86f, stiffness = 1000f)
+    }
+
     // 飞出的卡：独立覆盖层，每个实例自带动画状态，播完自动移除
     val flyers = remember { mutableStateListOf<Flyer>() }
     // 金粉爆裂：最多 3 份并发
@@ -323,7 +334,7 @@ fun CarouselSession(
                             when {
                                 abs(dragX) > abs(dragY) && dragX < -threshold -> {
                                     busy = true
-                                    page.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) { pageVal = value }
+                                    page.animateTo(1f, swipeSpec(velX)) { pageVal = value }
                                     advance(SwipeAction.KEEP)
                                     page.snapTo(0f); pageVal = 0f
                                     vert.snapTo(0f); vertVal = 0f   // 清掉残留的纵向位移，保证下一张回正
@@ -331,7 +342,7 @@ fun CarouselSession(
                                 }
                                 abs(dragX) > abs(dragY) && dragX > threshold -> {
                                     busy = true
-                                    page.animateTo(-1f, tween(140, easing = FastOutSlowInEasing)) { pageVal = value }
+                                    page.animateTo(-1f, swipeSpec(velX)) { pageVal = value }
                                     goBack()
                                     page.snapTo(0f); pageVal = 0f
                                     vert.snapTo(0f); vertVal = 0f
