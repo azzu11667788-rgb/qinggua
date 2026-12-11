@@ -74,6 +74,7 @@ import com.qinggua.app.data.matchesDate
 import com.qinggua.app.util.Format
 import com.qinggua.app.util.ThumbnailCache
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -545,7 +546,8 @@ fun CarouselSession(
                                 // 被新手势 cancel 时 isActive=false，复位交给接管者 onDragStart，
                                 // 避免旧协程迟到的 resetGesture 破坏新接管手势的跟手位移。
                                 // 正常结束时 isActive=true，自己复位并清空引用。
-                                if (isActive) {
+                                val cancelled = currentCoroutineContext()[Job]?.isCancelled ?: false
+                                if (!cancelled) {
                                     swipeJob = null
                                     resetGesture()
                                 }
