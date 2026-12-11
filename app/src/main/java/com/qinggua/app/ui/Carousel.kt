@@ -73,6 +73,7 @@ import com.qinggua.app.data.SwipeAction
 import com.qinggua.app.data.matchesDate
 import com.qinggua.app.util.Format
 import com.qinggua.app.util.ThumbnailCache
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -163,7 +164,9 @@ fun CarouselSession(
     val vert = remember { Animatable(0f) }
     var pageVal by remember { mutableFloatStateOf(0f) }
     var vertVal by remember { mutableFloatStateOf(0f) }
-    var busy by remember { mutableStateOf(false) }
+    // 当前正在进行的收尾动画协程。新手势接管时取消它，
+    // 配合 try/finally 统一复位，杜绝旧版 busy 标志因协程互相取消而永久卡死。
+    var swipeJob by remember { mutableStateOf<Job?>(null) }
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
     var lastDragTime by remember { mutableLongStateOf(0L) }
@@ -180,6 +183,18 @@ fun CarouselSession(
     // 横向手势一旦判定就锁定，避免拖动中途轻微纵向分量导致画面跳回
     var horizontalLocked by remember { mutableStateOf(false) }
     val maxFling = 10   // 一次甩动最多跟手/惯性滑过的张数（同时铺卡数，兼顾低端机性能）
+
+    // 统一复位所有手势瞬态。任何收尾路径（含被取消）都必须调用，
+    // 保证下一次手势从干净状态开始——这是"连续重滑卡住"的根治点。
+    fun resetGesture() {
+        dragX = 0f; dragY = 0f
+        page.snapTo(0f); pageVal = 0f
+        vert.snapTo(0f); vertVal = 0f
+        flingCards = emptyList()
+        horizontalLocked = false
+        velSamples.clear()
+        lastDragTime = 0L
+    }
 
     // 流水式收尾：松手后速度从最大值单调衰减到 0，先快后慢、平滑到位，绝不回弹。
     // 用 ease-out 曲线（前段冲得快、后段长尾缓缓贴合），像水流推过去后自然减速停下。
@@ -334,17 +349,20 @@ fun CarouselSession(
     suspend fun flingHorizontal(dir: Int, vx: Float) {
         // 用窗口有效速度，滤掉单帧尖峰；轻滑不再偶发触发中等甩
         val speed = effectiveVx()
-        // 力度 → 惯性追加张数（三档清晰分离）：
-        //   慢滑/轻滑 <1100 → 0（只翻跟手距离，一张张翻）
-        //   轻甩 1100~1700 → 1；中等甩 1700~3400 → 2~3（区间宽，稳定触发）
-        //   重甩 3400~4500 → 4；极限 4500+ → 5~6（要真正用力才到顶）
+        // 力度 → 惯性追加张数。门槛整体抬高，让"慢滑/轻滑"稳定落在 0 档：
+        //   <1700        → 0（只翻跟手距离，一张张翻，绝不误触发中等）
+        //   1700~2400    → 1（轻甩，多翻 1 张）
+        //   2400~3200    → 2（中等甩）
+        //   3200~4200    → 3
+        //   4200~6000    → 4
+        //   >6000        → 5（重甩，要真正用力）
+        // 用窗口平均速度判定，单帧尖峰已被滤掉，档位不再重叠误触发。
         val extra = when {
-            speed > 6000f -> 6
-            speed > 4500f -> 5
-            speed > 3400f -> 4
-            speed > 2500f -> 3
-            speed > 1700f -> 2
-            speed > 1100f -> 1
+            speed > 6000f -> 5
+            speed > 4200f -> 4
+            speed > 3200f -> 3
+            speed > 2400f -> 2
+            speed > 1700f -> 1
             else -> 0
         }
         // 方向侧实际铺出的可用张数
@@ -407,8 +425,15 @@ fun CarouselSession(
             .fillMaxSize()
             .pointerInput(canSwipe, session.size, cursor) {
                 detectDragGestures(
+                    onDragStart = {
+                        // 新手势开始：若上一次收尾动画还在跑，取消它并复位。
+                        // 这样连续快速甩动时，每一次手势都能立即接管，不会卡住。
+                        swipeJob?.cancel()
+                        swipeJob = null
+                        resetGesture()
+                    },
                     onDrag = { change, amount ->
-                        if (!canSwipe || busy) return@detectDragGestures
+                        if (!canSwipe) return@detectDragGestures
                         change.consume()
                         val now = change.uptimeMillis
                         if (lastDragTime > 0L) {
@@ -445,117 +470,93 @@ fun CarouselSession(
                                         else if (speed > 450f) baseThreshold * 0.65f
                                         else baseThreshold
                         lastDragTime = 0L
-                        scope.launch {
-                            if (!canSwipe || busy) {
-                                dragX = 0f; dragY = 0f
-                                page.snapTo(0f); pageVal = 0f
-                                vert.snapTo(0f); vertVal = 0f
-                                flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
-                                return@launch
-                            }
-                            // 筛完一组后的完成态：左右滑可以回到未删除的图片回看
-                            if (cursor >= session.size) {
-                                busy = true
-                                if (abs(dragX) > abs(dragY)) {
-                                    if (dragX < -threshold) {
-                                        val idx = firstAliveIndex()
-                                        if (idx >= 0) {
-                                            // 左滑：从右侧滑入第一张未删除的图
-                                            jumpTo(idx)
-                                            page.snapTo(-1f); pageVal = -1f
-                                            page.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) { pageVal = value }
-                                        }
-                                    } else if (dragX > threshold) {
-                                        val idx = lastAliveIndex()
-                                        if (idx >= 0) {
-                                            // 右滑：从左侧滑入最后一张未删除的图
-                                            jumpTo(idx)
-                                            page.snapTo(1f); pageVal = 1f
-                                            page.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) { pageVal = value }
+                        // 每次收尾覆盖上一次：把旧协程记入 swipeJob，新协程开始时 cancel 它，
+                        // 这样连续快速甩动不会出现两个协程争抢 Animatable。
+                        val job = scope.launch {
+                            try {
+                                if (!canSwipe) return@launch
+                                // 筛完一组后的完成态：左右滑可以回到未删除的图片回看
+                                if (cursor >= session.size) {
+                                    if (abs(dragX) > abs(dragY)) {
+                                        if (dragX < -threshold) {
+                                            val idx = firstAliveIndex()
+                                            if (idx >= 0) {
+                                                jumpTo(idx)
+                                                page.snapTo(-1f); pageVal = -1f
+                                                page.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) { pageVal = value }
+                                            }
+                                        } else if (dragX > threshold) {
+                                            val idx = lastAliveIndex()
+                                            if (idx >= 0) {
+                                                jumpTo(idx)
+                                                page.snapTo(1f); pageVal = 1f
+                                                page.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) { pageVal = value }
+                                            }
                                         }
                                     }
+                                    return@launch
                                 }
-                                page.snapTo(0f); pageVal = 0f
-                                vert.snapTo(0f); vertVal = 0f
-                                dragX = 0f; dragY = 0f
-                                flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
-                                busy = false
-                                return@launch
-                            }
-                            // 已锁定横向时，忽略末段可能混入的纵向分量，强制按横向收尾
-                            val judgeY = if (horizontalLocked) 0f else dragY
-                            when {
-                                abs(dragX) > abs(judgeY) && dragX < -threshold -> {
-                                    busy = true
-                                    // 左滑：跟手已滑多张，收尾叠加惯性、吸附停住
-                                    if (!horizontalLocked) { horizontalLocked = true; prepareFling(-1) }
-                                    flingHorizontal(-1, velX)
-                                    page.snapTo(0f); pageVal = 0f
-                                    vert.snapTo(0f); vertVal = 0f
-                                    flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
-                                    busy = false
-                                }
-                                abs(dragX) > abs(judgeY) && dragX > threshold -> {
-                                    busy = true
-                                    // 右滑回看：同样跟手 + 惯性
-                                    if (!horizontalLocked) { horizontalLocked = true; prepareFling(1) }
-                                    flingHorizontal(1, velX)
-                                    page.snapTo(0f); pageVal = 0f
-                                    vert.snapTo(0f); vertVal = 0f
-                                    flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
-                                    busy = false
-                                }
-                                abs(judgeY) > abs(dragX) && dragY < -threshold -> {
-                                    // 删除：飞出卡交给独立覆盖层，列表只做快速翻页，立即可以继续操作
-                                    busy = true
-                                    val item = session.getOrNull(cursor)
-                                    if (item != null) {
-                                        seq += 1
-                                        flyers.add(Flyer(seq, item, deleteEffect))
-                                        spawnBurst(deleteEffect)
-                                        if (deleteEffect == 4) {
+                                // 已锁定横向时，忽略末段可能混入的纵向分量，强制按横向收尾
+                                val judgeY = if (horizontalLocked) 0f else dragY
+                                when {
+                                    abs(dragX) > abs(judgeY) && dragX < -threshold -> {
+                                        // 左滑：跟手已滑多张，收尾叠加惯性、吸附停住
+                                        if (!horizontalLocked) { horizontalLocked = true; prepareFling(-1) }
+                                        flingHorizontal(-1, velX)
+                                    }
+                                    abs(dragX) > abs(judgeY) && dragX > threshold -> {
+                                        // 右滑回看：同样跟手 + 惯性
+                                        if (!horizontalLocked) { horizontalLocked = true; prepareFling(1) }
+                                        flingHorizontal(1, velX)
+                                    }
+                                    abs(judgeY) > abs(dragX) && dragY < -threshold -> {
+                                        // 删除：飞出卡交给独立覆盖层，列表只做快速翻页
+                                        val item = session.getOrNull(cursor)
+                                        if (item != null) {
                                             seq += 1
-                                            merits.add(MeritItem(seq, ((seq % 3) - 1) * 58f))
-                                            while (merits.size > 8) merits.removeAt(0)
+                                            flyers.add(Flyer(seq, item, deleteEffect))
+                                            spawnBurst(deleteEffect)
+                                            if (deleteEffect == 4) {
+                                                seq += 1
+                                                merits.add(MeritItem(seq, ((seq % 3) - 1) * 58f))
+                                                while (merits.size > 8) merits.removeAt(0)
+                                            }
+                                        }
+                                        page.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) { pageVal = value }
+                                        advance(SwipeAction.TRASH)
+                                    }
+                                    abs(judgeY) > abs(dragX) && dragY > threshold -> {
+                                        vert.animateTo(cardStep * 1.3f, tween(130, easing = FastOutSlowInEasing)) { vertVal = value }
+                                        advance(SwipeAction.PENDING)
+                                    }
+                                    else -> {
+                                        // 跟手滑动未达阈值：从当前位置弹回原位，恢复普通三图
+                                        if (horizontalLocked) {
+                                            page.snapTo(pageVal)
+                                            page.animateTo(0f, flowBackSpec()) { pageVal = value }
+                                        } else {
+                                            page.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { pageVal = value }
+                                            vert.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { vertVal = value }
                                         }
                                     }
-                                    page.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) { pageVal = value }
-                                    advance(SwipeAction.TRASH)
-                                    page.snapTo(0f); pageVal = 0f
-                                    vert.snapTo(0f); vertVal = 0f   // 关键：上滑残留在 vertVal，必须清零否则下一张偏上
-                                    busy = false
                                 }
-                                abs(judgeY) > abs(dragX) && dragY > threshold -> {
-                                    busy = true
-                                    vert.animateTo(cardStep * 1.3f, tween(130, easing = FastOutSlowInEasing)) { vertVal = value }
-                                    advance(SwipeAction.PENDING)
-                                    vert.snapTo(0f); vertVal = 0f
-                                    page.snapTo(0f); pageVal = 0f   // 清掉残留的横向位移
-                                    busy = false
-                                }
-                                else -> {
-                                    // 跟手滑动未达阈值：从当前位置弹回原位，恢复普通三图
-                                    if (horizontalLocked) {
-                                        page.snapTo(pageVal)
-                                        page.animateTo(0f, flowBackSpec()) { pageVal = value }
-                                        flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
-                                    } else {
-                                        page.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { pageVal = value }
-                                        vert.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { vertVal = value }
-                                    }
+                            } finally {
+                                // 被新手势 cancel 时，复位由接管者的 onDragStart 负责，
+                                // 避免旧协程迟到的 resetGesture 破坏新接管手势的跟手位移。
+                                // 正常结束时自己复位。用 isCancelled 判断，不依赖赋值时序。
+                                if (!job.isCancelled) {
+                                    if (swipeJob === job) swipeJob = null
+                                    resetGesture()
                                 }
                             }
-                            dragX = 0f; dragY = 0f; velSamples.clear()
                         }
+                        swipeJob = job
                     },
                     onDragCancel = {
-                        scope.launch {
-                            page.snapTo(pageVal)
-                            page.animateTo(0f, tween(90)) { pageVal = value }
-                            vert.animateTo(0f, tween(90)) { vertVal = value }
-                            dragX = 0f; dragY = 0f
-                            flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
-                        }
+                        // 手势被系统打断：复位到干净状态，保证下一次可用
+                        swipeJob?.cancel()
+                        swipeJob = null
+                        resetGesture()
                     }
                 )
             }
