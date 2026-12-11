@@ -197,6 +197,52 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         setCursor(lane, cursorAfter)
     }
 
+    /**
+     * 右滑回看：把刚划过去的"已保留"项恢复到滑动前的分类（通常是待整理），
+     * 底部"已保留"角标随 buckets 变化自动减少。同时剔除撤销栈里对应的保留记录，
+     * 避免回看之后点撤销又把这几张设回已保留。
+     * 只处理当前确实处于 KEPT 的项；回收箱/待定里的图不受影响。
+     */
+    fun revertKeepRange(ids: Collection<Long>, lane: Lane, cursorAfter: Int) {
+        if (ids.isEmpty()) return
+        val idSet = ids.toHashSet()
+
+        // 从最近的保留记录里找每张图滑动前的分类
+        val previous = mutableMapOf<Long, Bucket>()
+        for (batch in _undo.value.asReversed()) {
+            if (!batch.description.contains("已保留")) continue
+            batch.entries.forEach { e ->
+                if (e.mediaId in idSet && !previous.containsKey(e.mediaId)) {
+                    previous[e.mediaId] = e.previousBucket
+                }
+            }
+        }
+
+        val next = _buckets.value.toMutableMap()
+        ids.forEach { id ->
+            if ((next[id] ?: Bucket.UNREVIEWED) == Bucket.KEPT) {
+                val p = previous[id] ?: Bucket.UNREVIEWED
+                if (p == Bucket.UNREVIEWED) next.remove(id) else next[id] = p
+            }
+        }
+        _buckets.value = next
+        store.saveBuckets(next)
+
+        val trimmed = _undo.value.mapNotNull { batch ->
+            if (!batch.description.contains("已保留")) return@mapNotNull batch
+            val remain = batch.entries.filterNot { it.mediaId in idSet }
+            when {
+                remain.size == batch.entries.size -> batch
+                remain.isEmpty() -> null
+                else -> batch.copy(entries = remain, description = "已保留 ${remain.size} 张")
+            }
+        }.toMutableList()
+        _undo.value = trimmed
+        store.saveUndo(trimmed, _settings.value.undoLimit)
+
+        setCursor(lane, cursorAfter)
+    }
+
     private fun moveTo(ids: Collection<Long>, bucket: Bucket) {
         val next = _buckets.value.toMutableMap()
         ids.forEach { next[it] = bucket }

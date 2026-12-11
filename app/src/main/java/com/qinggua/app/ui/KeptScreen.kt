@@ -29,10 +29,13 @@ fun KeptScreen(vm: AppViewModel) {
     val all by vm.all.collectAsState()
     all.size
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    var viewingIndex by remember { mutableStateOf<Int?>(null) }
+    val settings by vm.settings.collectAsState()
     val aliveSelected = selected.intersect(items.map { it.id }.toSet())
 
+    Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("已保留", "共 ${items.size} 张 · 照片仍留在手机相册原位") {
+        ScreenHeader("已保留", "共 ${items.size} 张 · 点图看大图，点圈选择，拖圈批量选") {
             androidx.compose.material3.TextButton(onClick = {
                 selected = if (aliveSelected.size == items.size && items.isNotEmpty())
                     emptySet() else items.map { it.id }.toSet()
@@ -46,10 +49,15 @@ fun KeptScreen(vm: AppViewModel) {
 
         MediaGrid(
             items = items,
-            selectionMode = true,
+            selectionMode = false,
+            viewWithSelection = true,
             selected = aliveSelected,
             onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
-            onTap = {}
+            onTap = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) },
+            onSelectStart = { id -> selected = selected + id },
+            onSelectEnter = { id -> if (id !in selected) selected = selected + id },
+            modifier = Modifier.weight(1f),
+            fill = false
         )
 
         Box(modifier = Modifier.fillMaxWidth().background(C.Surface).padding(horizontal = 16.dp, vertical = 14.dp)) {
@@ -81,5 +89,15 @@ fun KeptScreen(vm: AppViewModel) {
                 )
             }
         }
+    }
+
+    viewingIndex?.let { idx ->
+        MediaViewer(
+            items = items,
+            initialIndex = idx,
+            videoAutoPlay = settings.videoAutoPlay,
+            onClose = { viewingIndex = null }
+        )
+    }
     }
 }

@@ -47,6 +47,7 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
 
     // 记录当前审核到第几张；滑动后 item 从列表移除，下一张自动补位到同一位置
     var reviewingIndex by remember { mutableStateOf<Int?>(null) }
+    var viewingIndex by remember { mutableStateOf<Int?>(null) }
     var landscapeItem by remember { mutableStateOf<MediaItem?>(null) }
 
     LaunchedEffect(items.size) {
@@ -69,15 +70,21 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
                     videoAutoPlay = settings.videoAutoPlay,
                     gesturesEnabled = landscapeItem == null,
                     onRequestLandscape = { landscapeItem = it },
+                    onView = { viewingIndex = items.indexOf(current).coerceAtLeast(0) },
                     onSwiped = { action -> vm.swipe(current, action, Lane.ALL, 0) },
                     onDone = { reviewingIndex = null }
                 )
             }
         } else {
             Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-                ScreenHeader("待定", "共 ${items.size} 张 · 下滑进来的照片都在这里") {
+                ScreenHeader("待定", "共 ${items.size} 张 · 点图看大图，点「整理」二次分类") {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
+                    }
+                    androidx.compose.material3.TextButton(onClick = {
+                        if (items.isNotEmpty()) reviewingIndex = 0 else vm.notify("待定区还没有照片")
+                    }) {
+                        androidx.compose.material3.Text("整理", color = C.Info, fontSize = 13.sp)
                     }
                 }
                 Box(
@@ -93,9 +100,19 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
                     selectionMode = false,
                     selected = emptySet(),
                     onToggle = {},
-                    onTap = { item -> reviewingIndex = items.indexOf(item).coerceAtLeast(0) }
+                    onTap = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) }
                 )
             }
+        }
+
+        viewingIndex?.let { idx ->
+            MediaViewer(
+                items = items,
+                initialIndex = idx,
+                videoAutoPlay = settings.videoAutoPlay,
+                onClose = { viewingIndex = null },
+                onRequestLandscape = { landscapeItem = it }
+            )
         }
 
         landscapeItem?.let { item ->
@@ -116,6 +133,7 @@ private fun PendingReview(
     videoAutoPlay: Boolean,
     gesturesEnabled: Boolean,
     onRequestLandscape: (MediaItem) -> Unit,
+    onView: () -> Unit,
     onSwiped: (SwipeAction) -> Unit,
     onDone: () -> Unit
 ) {
@@ -147,6 +165,7 @@ private fun PendingReview(
                 videoAutoPlay = videoAutoPlay,
                 gesturesEnabled = gesturesEnabled,
                 onRequestLandscape = { onRequestLandscape(item) },
+                onTap = onView,
                 onSwiped = onSwiped
             )
         }

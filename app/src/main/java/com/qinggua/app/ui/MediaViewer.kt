@@ -32,15 +32,23 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.awaitEachGesture
+import androidx.compose.ui.input.pointer.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -77,9 +85,16 @@ fun MediaViewer(
 
     val start = initialIndex.coerceIn(0, items.lastIndex)
     val pagerState = rememberPagerState(initialPage = start, pageCount = { items.size })
+    // 图片放大时禁用 pager 左右翻页，避免缩放状态下手指一挪就跳到下一张
+    var zoomed by remember { mutableStateOf(false) }
+    LaunchedEffect(pagerState.currentPage) { zoomed = false }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+        HorizontalPager(
+            state = pagerState,
+            userScrollEnabled = !zoomed,
+            modifier = Modifier.fillMaxSize()
+        ) { page ->
             val item = items[page]
             key(item.id) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -91,12 +106,7 @@ fun MediaViewer(
                             onRequestLandscape = { onRequestLandscape(item) }
                         )
                     } else {
-                        AsyncImage(
-                            model = item.uri,
-                            contentDescription = item.displayName,
-                            contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxSize()
-                        )
+                        ZoomableImage(item = item, onZoomChanged = { zoomed = it })
                     }
                 }
             }
@@ -116,6 +126,125 @@ fun MediaViewer(
             }
             Text("${pagerState.currentPage + 1} / ${items.size}", color = Color.White, fontSize = 14.sp)
         }
+
+        if (!items[pagerState.currentPage].isVideo) {
+            Text(
+                text = if (zoomed) "双击复位 · 双指继续缩放" else "双击放大 · 双指缩放",
+                color = Color(0xAAFFFFFF),
+                fontSize = 11.sp,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp)
+            )
+        }
+    }
+}
+
+/**
+ * 可缩放大图：双指捏合缩放、放大后单指拖动、双击在 1x/2x 之间切换。
+ * 缩放中心固定在画面中央，平移量按放大倍数限制，图片不会被拖出屏幕。
+ */
+@Composable
+private fun ZoomableImage(item: MediaItem, onZoomChanged: (Boolean) -> Unit) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offsetX by remember { mutableFloatStateOf(0f) }
+    var offsetY by remember { mutableFloatStateOf(0f) }
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    var lastTapAt by remember { mutableLongStateOf(0L) }
+
+    fun clampPan(x: Float, y: Float, s: Float): Pair<Float, Float> {
+        val maxX = size.width * (s - 1f) * 0.5f
+        val maxY = size.height * (s - 1f) * 0.5f
+        return x.coerceIn(-maxX, maxX) to y.coerceIn(-maxY, maxY)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { size = it.size }
+            .pointerInput(item.id) {
+                // 单指拖动 / 双指缩放 / 双击复位放在同一个手势作用域里，
+                // 避免两个 pointerInput 互相抢事件导致双击或捏合失效。
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    var lastCentroid: Offset? = null
+                    var lastDistance = 0f
+                    var lastCount = 0
+                    var maxMove = 0f
+                    var didZoom = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val active = event.changes.filter { it.pressed }
+                        val centroid = if (active.isEmpty()) Offset.Zero else Offset(
+                            active.sumOf { it.position.x.toDouble() }.toFloat() / active.size,
+                            active.sumOf { it.position.y.toDouble() }.toFloat() / active.size
+                        )
+                        val distance = if (active.size >= 2)
+                            (active[0].position - active[1].position).getDistance() else 0f
+                        val prev = lastCentroid
+                        if (prev != null && active.isNotEmpty() && active.size == lastCount) {
+                            val pan = centroid - prev
+                            val zoom = if (lastDistance > 0f && distance > 0f) distance / lastDistance else 1f
+                            if (kotlin.math.abs(zoom - 1f) > 0.01f) didZoom = true
+                            val next = (scale * zoom).coerceIn(1f, 5f)
+                            if (next <= 1f) {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                                onZoomChanged(false)
+                            } else {
+                                scale = next
+                                val (nx, ny) = clampPan(offsetX + pan.x, offsetY + pan.y, next)
+                                offsetX = nx
+                                offsetY = ny
+                                onZoomChanged(true)
+                            }
+                        }
+                        lastCentroid = if (active.isEmpty()) null else centroid
+                        lastDistance = distance
+                        lastCount = active.size
+                        event.changes.forEach { it.consume() }
+                        if (active.isEmpty()) break
+                        maxMove = maxOf(maxMove, (centroid - down.position).getDistance())
+                    }
+                    // 没拖动、没捏合才算点击；320ms 内两次点击 → 1x/2x 切换
+                    if (!didZoom && maxMove < 12f) {
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastTapAt < 320L) {
+                            if (scale > 1f) {
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
+                                onZoomChanged(false)
+                            } else {
+                                scale = 2f
+                                val (nx, ny) = clampPan(0f, 0f, 2f)
+                                offsetX = nx
+                                offsetY = ny
+                                onZoomChanged(true)
+                            }
+                            lastTapAt = 0L
+                        } else {
+                            lastTapAt = now
+                        }
+                    }
+                }
+            }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                translationX = offsetX
+                translationY = offsetY
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        AsyncImage(
+            model = item.uri,
+            contentDescription = item.displayName,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+        )
     }
 }
 

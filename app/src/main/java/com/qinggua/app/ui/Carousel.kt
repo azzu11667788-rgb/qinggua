@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -86,10 +87,10 @@ import kotlin.random.Random
 /**
  * 转盘式整理：三张同屏（中间大、左右各露半张），手势连续翻页。
  * - 左滑：推进到下一张，当前这张默认保留
- * - 右滑：回看上一张，不改变分类、不计数
+ * - 右滑：回看上一张，把划过去的已保留项退回待整理，底部已保留数字同步减少
  * - 上滑：删除（按所选特效播放，飞出卡为独立覆盖层，绝不污染中间卡）
  * - 下滑：待定
- * 单向推进：只有 UNREVIEWED 的项被分类，回看已处理项不会重复计数。
+ * 左滑把 UNREVIEWED 标记保留；右滑按原路退回，已保留计数与撤销栈同步回退。
  */
 @Composable
 fun CarouselSession(
@@ -168,6 +169,8 @@ fun CarouselSession(
     // 当前正在进行的收尾动画协程。新手势接管时取消它，
     // 配合 try/finally 统一复位，杜绝旧版 busy 标志因协程互相取消而永久卡死。
     var swipeJob by remember { mutableStateOf<Job?>(null) }
+    // 轻点中间卡进入全屏看图；存 id 而不是 index，翻页/分类后仍能定位到同一张
+    var viewingId by remember { mutableStateOf<Long?>(null) }
     var dragX by remember { mutableFloatStateOf(0f) }
     var dragY by remember { mutableFloatStateOf(0f) }
     var lastDragTime by remember { mutableLongStateOf(0L) }
@@ -403,12 +406,13 @@ fun CarouselSession(
         page.snapTo(pageVal)
         page.animateTo(target, flowSpec(speed, moved)) { pageVal = value }
 
-        // 一次性提交：左滑把划过的张全标记保留 / 右滑仅移动光标
+        // 一次性提交：左滑把划过的张全标记保留 / 右滑回看时把划过的已保留项
+        // 恢复成滑动前的分类，底部"已保留"数字随之减少
+        val ids = picked.mapNotNull { session.getOrNull(it)?.id }
         if (dir < 0) {
-            val ids = picked.mapNotNull { session.getOrNull(it)?.id }
             vm.swipeKeepRange(ids, lane, cursor, picked.last())
         } else {
-            vm.setCursor(lane, picked.last())
+            vm.revertKeepRange(ids, lane, picked.last())
         }
         cursor = picked.last()
         page.snapTo(0f); pageVal = 0f
@@ -425,7 +429,14 @@ fun CarouselSession(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .pointerInput(canSwipe, session.size, cursor) {
+            .pointerInput(cur?.id, viewingId) {
+                // 轻点中间卡：全屏看大图（拖动时点击检测自动取消，不影响滑动）
+                detectTapGestures(onTap = {
+                    if (viewingId == null) cur?.let { viewingId = it.id }
+                })
+            }
+            .pointerInput(canSwipe, session.size, cursor, viewingId != null) {
+                if (viewingId != null) return@pointerInput
                 detectDragGestures(
                     onDragStart = {
                         // 新手势开始：若上一次收尾动画还在跑，取消它并复位。
@@ -645,6 +656,24 @@ fun CarouselSession(
                     onDone = { merits.removeAll { it.id == m.id } }
                 )
             }
+        }
+    }
+
+    // 全屏看图：zIndex 高于顶部 banner，放大时不受转盘手势影响
+    val viewerItems = session.filter { vm.bucketOf(it.id) != Bucket.TRASH }
+    val viewerIndex = viewingId?.let { id -> viewerItems.indexOfFirst { it.id == id } } ?: -1
+    if (viewingId != null && viewerIndex < 0) {
+        LaunchedEffect(viewingId) { viewingId = null }
+    }
+    if (viewerIndex >= 0) {
+        Box(modifier = Modifier.fillMaxSize().zIndex(50f)) {
+            MediaViewer(
+                items = viewerItems,
+                initialIndex = viewerIndex,
+                videoAutoPlay = videoAutoPlay,
+                onClose = { viewingId = null },
+                onRequestLandscape = onRequestLandscape
+            )
         }
     }
 }

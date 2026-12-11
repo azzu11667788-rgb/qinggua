@@ -6,6 +6,7 @@ import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -127,6 +128,10 @@ fun SwipeCard(
                 rotationZ = dx / 45f
                 val px = (dx / thresholdPx).coerceIn(-1f, 1f)
                 alpha = 1f - (px.absoluteValue * 0.25f)
+            }
+            .pointerInput(item.id) {
+                // 轻点看大图；真正拖动时点击检测会自动取消，不与滑动分类冲突
+                detectTapGestures(onTap = { onTap() })
             }
             .pointerInput(item.id, canSwipe) {
                 detectDragGestures(

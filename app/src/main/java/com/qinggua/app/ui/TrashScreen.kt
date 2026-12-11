@@ -69,7 +69,7 @@ fun TrashScreen(vm: AppViewModel) {
     }
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("回收箱", "共 ${items.size} 张 · 点图选中，长按看大图，拖动圈圈可批量选") {
+        ScreenHeader("回收箱", "共 ${items.size} 张 · 点图看大图，点圈选中，拖动圈圈可批量选") {
             TextButton(onClick = {
                 selected = if (aliveSelected.size == items.size && items.isNotEmpty())
                     emptySet() else items.map { it.id }.toSet()
@@ -92,7 +92,7 @@ fun TrashScreen(vm: AppViewModel) {
             viewWithSelection = true,
             selected = aliveSelected,
             onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
-            onTap = {},
+            onTap = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) },
             onLongPress = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) },
             onSelectStart = { id -> selected = selected + id },
             onSelectEnter = { id -> if (id !in selected) selected = selected + id },
