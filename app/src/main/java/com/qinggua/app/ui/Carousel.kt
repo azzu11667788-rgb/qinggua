@@ -169,6 +169,9 @@ fun CarouselSession(
     var lastDragTime by remember { mutableLongStateOf(0L) }
     var velX by remember { mutableFloatStateOf(0f) }
     var velY by remember { mutableFloatStateOf(0f) }
+    // 最近 ~130ms 的 (时刻, 横向位移) 采样：松手时用窗口平均速度判力度，
+    // 避免单帧 dt 极小造成的速度尖峰把轻滑误判成中等甩。
+    val velSamples = remember { mutableListOf<Pair<Long, Float>>() }
 
     // 惯性连翻期间展示的卡片：动画时 cursor 不动，靠这组卡连续位移，
     // 避免每张都改 cursor 触发重组 + 图片重载（那正是卡顿根源）。
@@ -182,18 +185,33 @@ fun CarouselSession(
     // 用 ease-out 曲线（前段冲得快、后段长尾缓缓贴合），像水流推过去后自然减速停下。
     // 滑得越多/甩得越用力，收尾时间略长；慢滑则短促，一张张翻。
     fun flowSpec(vx: Float, pages: Int): AnimationSpec<Float> {
-        val base = when {
-            pages >= 6 -> 430
-            pages >= 4 -> 370
-            pages >= 2 -> 310
-            else -> 250
-        }
-        val duration = if (abs(vx) < 450f) base + 40 else base
+        // 时长随张数平滑增长：多张滑过时从容、能看清每张掠过，单张短促利落。
+        val base = 230 + pages * 42
+        val duration = base.coerceAtMost(560)
         return tween(duration, easing = FlowEase)
     }
 
     // 无可用张数 / 未达阈值时平顺滑回原位（同样不回弹）
     fun flowBackSpec(): AnimationSpec<Float> = tween(150, easing = FlowEase)
+
+    /**
+     * 有效甩速（px/s）：取最近 140ms 窗口内的总位移 / 总时间。
+     * 相比单帧瞬时速度，能滤掉"最后一帧 dt 极小"造成的尖峰——
+     * 轻滑不会因为手抖一下就误触发中等甩。
+     */
+    fun effectiveVx(): Float {
+        if (velSamples.size < 2) return abs(velX)
+        val lastT = velSamples.last().first
+        val cutoff = lastT - 140L
+        var dx = 0f
+        var firstT = lastT
+        var n = 0
+        for ((t, d) in velSamples) {
+            if (t >= cutoff) { dx += d; if (n == 0) firstT = t; n++ }
+        }
+        val dt = (lastT - firstT).coerceAtLeast(16L)
+        return abs(dx) * 1000f / dt
+    }
 
     // 飞出的卡：独立覆盖层，每个实例自带动画状态，播完自动移除
     val flyers = remember { mutableStateListOf<Flyer>() }
@@ -235,7 +253,10 @@ fun CarouselSession(
 
     fun advance(action: SwipeAction) {
         val item = session.getOrNull(cursor) ?: return
-        if (vm.bucketOf(item.id) == Bucket.UNREVIEWED) {
+        // 删除/待定是明确的重新分类意图：即便这张图之前是 KEPT/PENDING（回看翻页后），
+        // 也要真正改分类，否则飞出动画播了但角标数字不变。仅跳过已在回收箱的重复删除。
+        val prev = vm.bucketOf(item.id)
+        if (prev == Bucket.UNREVIEWED || (action != SwipeAction.KEEP && prev != Bucket.TRASH)) {
             vm.swipe(item, action, lane, cursor)
         }
         // 前进时跳过已删除（回收箱）的图，只停在未删除的图片上
@@ -311,25 +332,25 @@ fun CarouselSession(
      * dir: -1 左滑(推进/保留)  1 右滑(回看)
      */
     suspend fun flingHorizontal(dir: Int, vx: Float) {
-        val speed = abs(vx)
-        // 力度 → 惯性追加张数：甩得越用力，流水滑得越远。
-        // 慢滑速度低于 600 时 extra=0，只按跟手距离吸附，天然一张张翻。
+        // 用窗口有效速度，滤掉单帧尖峰；轻滑不再偶发触发中等甩
+        val speed = effectiveVx()
+        // 力度 → 惯性追加张数（三档清晰分离）：
+        //   慢滑/轻滑 <1100 → 0（只翻跟手距离，一张张翻）
+        //   轻甩 1100~1700 → 1；中等甩 1700~3400 → 2~3（区间宽，稳定触发）
+        //   重甩 3400~4500 → 4；极限 4500+ → 5~6（要真正用力才到顶）
         val extra = when {
-            speed > 5200f -> 9
-            speed > 4200f -> 8
-            speed > 3300f -> 7
-            speed > 2600f -> 6
-            speed > 2000f -> 5
-            speed > 1500f -> 4
-            speed > 1100f -> 3
-            speed > 750f  -> 2
-            speed > 450f  -> 1
+            speed > 6000f -> 6
+            speed > 4500f -> 5
+            speed > 3400f -> 4
+            speed > 2500f -> 3
+            speed > 1700f -> 2
+            speed > 1100f -> 1
             else -> 0
         }
         // 方向侧实际铺出的可用张数
         val avail = flingCards.count { (_, slot) -> if (dir < 0) slot > 0 else slot < 0 }
         if (avail == 0) {
-            flingCards = emptyList(); horizontalLocked = false
+            flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
             page.snapTo(pageVal)
             page.animateTo(0f, flowBackSpec()) { pageVal = value }
             return
@@ -351,7 +372,7 @@ fun CarouselSession(
         }
         val moved = picked.size
         if (moved == 0) {
-            flingCards = emptyList(); horizontalLocked = false
+            flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
             page.snapTo(pageVal)
             page.animateTo(0f, flowBackSpec()) { pageVal = value }
             return
@@ -360,7 +381,7 @@ fun CarouselSession(
 
         // 从当前跟手位置流水收尾：先快后慢、单调到位，不回弹
         page.snapTo(pageVal)
-        page.animateTo(target, flowSpec(vx, moved)) { pageVal = value }
+        page.animateTo(target, flowSpec(speed, moved)) { pageVal = value }
 
         // 一次性提交：左滑把划过的张全标记保留 / 右滑仅移动光标
         if (dir < 0) {
@@ -374,6 +395,7 @@ fun CarouselSession(
         vert.snapTo(0f); vertVal = 0f
         flingCards = emptyList()
         horizontalLocked = false
+        velSamples.clear()   // 本次甩动结束，清空速度采样，避免影响下次
     }
 
     // 顶部栏提到最上层：手势 Box 是 fillMaxSize 会盖住 banner，
@@ -395,6 +417,11 @@ fun CarouselSession(
                             velY = amount.y * 1000f / dt
                         }
                         lastDragTime = now
+                        // 记录横向位移采样，剔除 200ms 之前的旧样本
+                        velSamples.add(now to amount.x)
+                        while (velSamples.isNotEmpty() && now - velSamples.first().first > 200L) {
+                            velSamples.removeAt(0)
+                        }
                         dragX += amount.x
                         dragY += amount.y
                         if (abs(dragX) > abs(dragY)) {
@@ -423,7 +450,7 @@ fun CarouselSession(
                                 dragX = 0f; dragY = 0f
                                 page.snapTo(0f); pageVal = 0f
                                 vert.snapTo(0f); vertVal = 0f
-                                flingCards = emptyList(); horizontalLocked = false
+                                flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
                                 return@launch
                             }
                             // 筛完一组后的完成态：左右滑可以回到未删除的图片回看
@@ -451,7 +478,7 @@ fun CarouselSession(
                                 page.snapTo(0f); pageVal = 0f
                                 vert.snapTo(0f); vertVal = 0f
                                 dragX = 0f; dragY = 0f
-                                flingCards = emptyList(); horizontalLocked = false
+                                flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
                                 busy = false
                                 return@launch
                             }
@@ -465,7 +492,7 @@ fun CarouselSession(
                                     flingHorizontal(-1, velX)
                                     page.snapTo(0f); pageVal = 0f
                                     vert.snapTo(0f); vertVal = 0f
-                                    flingCards = emptyList(); horizontalLocked = false
+                                    flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
                                     busy = false
                                 }
                                 abs(dragX) > abs(judgeY) && dragX > threshold -> {
@@ -475,7 +502,7 @@ fun CarouselSession(
                                     flingHorizontal(1, velX)
                                     page.snapTo(0f); pageVal = 0f
                                     vert.snapTo(0f); vertVal = 0f
-                                    flingCards = emptyList(); horizontalLocked = false
+                                    flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
                                     busy = false
                                 }
                                 abs(judgeY) > abs(dragX) && dragY < -threshold -> {
@@ -511,14 +538,14 @@ fun CarouselSession(
                                     if (horizontalLocked) {
                                         page.snapTo(pageVal)
                                         page.animateTo(0f, flowBackSpec()) { pageVal = value }
-                                        flingCards = emptyList(); horizontalLocked = false
+                                        flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
                                     } else {
                                         page.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { pageVal = value }
                                         vert.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { vertVal = value }
                                     }
                                 }
                             }
-                            dragX = 0f; dragY = 0f
+                            dragX = 0f; dragY = 0f; velSamples.clear()
                         }
                     },
                     onDragCancel = {
@@ -527,7 +554,7 @@ fun CarouselSession(
                             page.animateTo(0f, tween(90)) { pageVal = value }
                             vert.animateTo(0f, tween(90)) { vertVal = value }
                             dragX = 0f; dragY = 0f
-                            flingCards = emptyList(); horizontalLocked = false
+                            flingCards = emptyList(); horizontalLocked = false; velSamples.clear()
                         }
                     }
                 )
@@ -619,13 +646,14 @@ fun CarouselSession(
 }
 
 /**
- * 流水缓动：ease-out quint（1-(1-t)^5）。
- * 起点速度最快、随后单调衰减到 0，全程不越界、不回弹——像水流冲出后自然减速停住。
+ * 流水缓动：ease-out cubic（1-(1-t)^3）。
+ * 起步平滑、随后单调衰减到 0，全程不越界、不回弹——像水流推过后自然减速停住。
+ * 相比 quint，起步不那么突兀，多张连续掠过时更丝滑。
  * fraction 是时间进度，返回的是位移比例。
  */
 private val FlowEase = Easing { f ->
     val u = 1f - f
-    1f - u * u * u * u * u
+    1f - u * u * u
 }
 
 private data class Flyer(val id: Long, val item: MediaItem, val effect: Int)

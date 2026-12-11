@@ -304,7 +304,7 @@ class MainActivity : FragmentActivity() {
                         )
                         if (count > 0) {
                             Text(
-                                if (count > 99) "99+" else count.toString(),
+                                if (count > 999) "999+" else count.toString(),
                                 color = Color.White,
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Bold,
