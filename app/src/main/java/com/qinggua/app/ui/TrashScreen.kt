@@ -88,7 +88,7 @@ fun TrashScreen(vm: AppViewModel) {
 
         MediaGrid(
             items = items,
-            selectionMode = true,
+            selectionMode = false,
             viewWithSelection = true,
             selected = aliveSelected,
             onToggle = { id -> selected = if (id in selected) selected - id else selected + id },

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
@@ -71,7 +72,11 @@ fun MediaViewer(
     initialIndex: Int = 0,
     videoAutoPlay: Boolean = true,
     onClose: () -> Unit,
-    onRequestLandscape: (MediaItem) -> Unit = {}
+    onRequestLandscape: (MediaItem) -> Unit = {},
+    // 待定页专用：全屏底部直接保留/删除，不用退回列表再操作
+    showActions: Boolean = false,
+    onKeep: (MediaItem, Int) -> Unit = { _, _ -> },
+    onDelete: (MediaItem, Int) -> Unit = { _, _ -> }
 ) {
     if (items.isEmpty()) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -129,13 +134,40 @@ fun MediaViewer(
 
         if (!items[pagerState.currentPage].isVideo) {
             Text(
-                text = if (zoomed) "双击复位 · 双指继续缩放" else "双击放大 · 双指缩放",
+                text = if (zoomed) "双击复位 · 双指缩放" else "左右滑动切换 · 双击放大",
                 color = Color(0xAAFFFFFF),
                 fontSize = 11.sp,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 14.dp)
+                    .padding(bottom = if (showActions) 76.dp else 14.dp)
             )
+        }
+
+        if (showActions) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .background(Color(0xE6000000))
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ActionButton(
+                    "保留",
+                    onClick = { onKeep(items[pagerState.currentPage], pagerState.currentPage) },
+                    modifier = Modifier.weight(1f),
+                    color = C.Keep,
+                    background = C.KeepBg
+                )
+                Spacer(Modifier.width(14.dp))
+                ActionButton(
+                    "删除",
+                    onClick = { onDelete(items[pagerState.currentPage], pagerState.currentPage) },
+                    modifier = Modifier.weight(1f),
+                    color = C.Delete,
+                    background = C.DeleteBg
+                )
+            }
         }
     }
 }

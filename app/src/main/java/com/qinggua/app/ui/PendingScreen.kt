@@ -58,6 +58,15 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
         }
     }
 
+    // 全屏看图时直接分类：删除会真正移入回收箱；删掉最后一张就关掉全屏
+    fun classifyFromViewer(target: MediaItem, page: Int, action: SwipeAction) {
+        val idx = items.indexOfFirst { it.id == target.id }
+        if (idx < 0) return
+        vm.swipe(target, action, Lane.ALL, 0)
+        // 列表删掉一张后，若原来停在最后一张就关闭全屏，避免 pager 停到越界位置
+        if (page >= items.size - 1) viewingIndex = null
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
         if (reviewingIndex != null && items.isNotEmpty()) {
             val idx = reviewingIndex!!.coerceIn(0, items.lastIndex)
@@ -111,7 +120,10 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
                 initialIndex = idx,
                 videoAutoPlay = settings.videoAutoPlay,
                 onClose = { viewingIndex = null },
-                onRequestLandscape = { landscapeItem = it }
+                onRequestLandscape = { landscapeItem = it },
+                showActions = true,
+                onKeep = { item, page -> classifyFromViewer(item, page, SwipeAction.KEEP) },
+                onDelete = { item, page -> classifyFromViewer(item, page, SwipeAction.TRASH) }
             )
         }
 
