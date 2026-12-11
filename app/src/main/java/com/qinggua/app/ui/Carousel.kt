@@ -8,8 +8,8 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -178,14 +178,22 @@ fun CarouselSession(
     var horizontalLocked by remember { mutableStateOf(false) }
     val maxFling = 10   // 一次甩动最多跟手/惯性滑过的张数（同时铺卡数，兼顾低端机性能）
 
-    // 左右翻页动画：用力甩（|vx| > 900px/s）用高刚度、低阻尼的弹簧，
-    // 更快到位且带明显 Q 弹回弹；轻滑用平稳弹簧，不晃眼。
-    // 速度直接反馈到手感：甩得越用力，翻页越干脆、越弹。
-    fun swipeSpec(vx: Float): AnimationSpec<Float> {
-        val hard = abs(vx) > 900f
-        return if (hard) spring(dampingRatio = 0.5f, stiffness = 1900f)
-               else spring(dampingRatio = 0.86f, stiffness = 1000f)
+    // 流水式收尾：松手后速度从最大值单调衰减到 0，先快后慢、平滑到位，绝不回弹。
+    // 用 ease-out 曲线（前段冲得快、后段长尾缓缓贴合），像水流推过去后自然减速停下。
+    // 滑得越多/甩得越用力，收尾时间略长；慢滑则短促，一张张翻。
+    fun flowSpec(vx: Float, pages: Int): AnimationSpec<Float> {
+        val base = when {
+            pages >= 6 -> 430
+            pages >= 4 -> 370
+            pages >= 2 -> 310
+            else -> 250
+        }
+        val duration = if (abs(vx) < 450f) base + 40 else base
+        return tween(duration, easing = FlowEase)
     }
+
+    // 无可用张数 / 未达阈值时平顺滑回原位（同样不回弹）
+    fun flowBackSpec(): AnimationSpec<Float> = tween(150, easing = FlowEase)
 
     // 飞出的卡：独立覆盖层，每个实例自带动画状态，播完自动移除
     val flyers = remember { mutableStateListOf<Flyer>() }
@@ -304,12 +312,18 @@ fun CarouselSession(
      */
     suspend fun flingHorizontal(dir: Int, vx: Float) {
         val speed = abs(vx)
+        // 力度 → 惯性追加张数：甩得越用力，流水滑得越远。
+        // 慢滑速度低于 600 时 extra=0，只按跟手距离吸附，天然一张张翻。
         val extra = when {
-            speed > 3600f -> 8
-            speed > 2800f -> 6
-            speed > 2000f -> 4
-            speed > 1400f -> 3
-            speed > 900f  -> 2
+            speed > 5200f -> 9
+            speed > 4200f -> 8
+            speed > 3300f -> 7
+            speed > 2600f -> 6
+            speed > 2000f -> 5
+            speed > 1500f -> 4
+            speed > 1100f -> 3
+            speed > 750f  -> 2
+            speed > 450f  -> 1
             else -> 0
         }
         // 方向侧实际铺出的可用张数
@@ -317,10 +331,10 @@ fun CarouselSession(
         if (avail == 0) {
             flingCards = emptyList(); horizontalLocked = false
             page.snapTo(pageVal)
-            page.animateTo(0f, swipeSpec(vx)) { pageVal = value }
+            page.animateTo(0f, flowBackSpec()) { pageVal = value }
             return
         }
-        // 跟手张数（取绝对值）+ 惯性，慢滑自然吸附到 1 张
+        // 跟手张数（取绝对值）+ 惯性。慢滑（extra=0、跟手<0.5）自然吸附到 1 张。
         val dragged = abs(pageVal)
         val raw = if (dragged + extra <= 0.5f) 1 else kotlin.math.round(dragged + extra).toInt()
         val steps = raw.coerceIn(1, avail)
@@ -339,14 +353,14 @@ fun CarouselSession(
         if (moved == 0) {
             flingCards = emptyList(); horizontalLocked = false
             page.snapTo(pageVal)
-            page.animateTo(0f, swipeSpec(vx)) { pageVal = value }
+            page.animateTo(0f, flowBackSpec()) { pageVal = value }
             return
         }
         val target = (if (dir < 0) moved else -moved).toFloat()
 
-        // 从当前跟手位置弹性收尾
+        // 从当前跟手位置流水收尾：先快后慢、单调到位，不回弹
         page.snapTo(pageVal)
-        page.animateTo(target, swipeSpec(vx)) { pageVal = value }
+        page.animateTo(target, flowSpec(vx, moved)) { pageVal = value }
 
         // 一次性提交：左滑把划过的张全标记保留 / 右滑仅移动光标
         if (dir < 0) {
@@ -496,7 +510,7 @@ fun CarouselSession(
                                     // 跟手滑动未达阈值：从当前位置弹回原位，恢复普通三图
                                     if (horizontalLocked) {
                                         page.snapTo(pageVal)
-                                        page.animateTo(0f, swipeSpec(velX)) { pageVal = value }
+                                        page.animateTo(0f, flowBackSpec()) { pageVal = value }
                                         flingCards = emptyList(); horizontalLocked = false
                                     } else {
                                         page.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { pageVal = value }
@@ -602,6 +616,16 @@ fun CarouselSession(
             }
         }
     }
+}
+
+/**
+ * 流水缓动：ease-out quint（1-(1-t)^5）。
+ * 起点速度最快、随后单调衰减到 0，全程不越界、不回弹——像水流冲出后自然减速停住。
+ * fraction 是时间进度，返回的是位移比例。
+ */
+private val FlowEase = Easing { f ->
+    val u = 1f - f
+    1f - u * u * u * u * u
 }
 
 private data class Flyer(val id: Long, val item: MediaItem, val effect: Int)
