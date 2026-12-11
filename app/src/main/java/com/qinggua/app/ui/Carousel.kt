@@ -186,7 +186,8 @@ fun CarouselSession(
 
     // 统一复位所有手势瞬态。任何收尾路径（含被取消）都必须调用，
     // 保证下一次手势从干净状态开始——这是"连续重滑卡住"的根治点。
-    fun resetGesture() {
+    // snapTo 是 suspend，故本函数也必须是 suspend，调用处需在协程中或再包一层 launch。
+    suspend fun resetGesture() {
         dragX = 0f; dragY = 0f
         page.snapTo(0f); pageVal = 0f
         vert.snapTo(0f); vertVal = 0f
@@ -430,7 +431,7 @@ fun CarouselSession(
                         // 这样连续快速甩动时，每一次手势都能立即接管，不会卡住。
                         swipeJob?.cancel()
                         swipeJob = null
-                        resetGesture()
+                        scope.launch { resetGesture() }
                     },
                     onDrag = { change, amount ->
                         if (!canSwipe) return@detectDragGestures
@@ -541,11 +542,11 @@ fun CarouselSession(
                                     }
                                 }
                             } finally {
-                                // 被新手势 cancel 时，复位由接管者的 onDragStart 负责，
+                                // 被新手势 cancel 时 isActive=false，复位交给接管者 onDragStart，
                                 // 避免旧协程迟到的 resetGesture 破坏新接管手势的跟手位移。
-                                // 正常结束时自己复位。用 isCancelled 判断，不依赖赋值时序。
-                                if (!job.isCancelled) {
-                                    if (swipeJob === job) swipeJob = null
+                                // 正常结束时 isActive=true，自己复位并清空引用。
+                                if (isActive) {
+                                    swipeJob = null
                                     resetGesture()
                                 }
                             }
@@ -556,7 +557,7 @@ fun CarouselSession(
                         // 手势被系统打断：复位到干净状态，保证下一次可用
                         swipeJob?.cancel()
                         swipeJob = null
-                        resetGesture()
+                        scope.launch { resetGesture() }
                     }
                 )
             }
