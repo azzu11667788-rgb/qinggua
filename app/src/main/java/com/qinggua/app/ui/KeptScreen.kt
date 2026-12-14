@@ -27,7 +27,9 @@ import com.qinggua.app.data.Bucket
 fun KeptScreen(vm: AppViewModel) {
     val items = vm.itemsIn(Bucket.KEPT)
     val all by vm.all.collectAsState()
+    val buckets by vm.buckets.collectAsState()
     all.size
+    buckets.size
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var viewingIndex by remember { mutableStateOf<Int?>(null) }
     var focus by remember { mutableStateOf<Pair<Int, Long>?>(null) }

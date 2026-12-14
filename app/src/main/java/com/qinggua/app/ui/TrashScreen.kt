@@ -38,7 +38,9 @@ fun TrashScreen(vm: AppViewModel) {
     val context = LocalContext.current
     val items = vm.itemsIn(Bucket.TRASH)
     val all by vm.all.collectAsState()
+    val buckets by vm.buckets.collectAsState()
     all.size
+    buckets.size
     val settings by vm.settings.collectAsState()
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var confirmDelete by remember { mutableStateOf(false) }
@@ -93,15 +95,11 @@ fun TrashScreen(vm: AppViewModel) {
         }
     }
 
-    // 全屏看图里的「彻底删除」复用同一套系统删除确认流程
+    // 全屏看图里的「彻底删除」只弹系统那一次授权，不再叠加 App 自绘确认弹窗
     fun deleteFromViewer(item: MediaItem, page: Int) {
         viewerDeletePage = page
         pendingTargets = listOf(item)
-        if (settings.trashConfirm) {
-            confirmDelete = true
-        } else {
-            executeDelete(context, listOf(item), deleteLauncher, vm) { finishViewerDelete() }
-        }
+        executeDelete(context, listOf(item), deleteLauncher, vm) { finishViewerDelete() }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
