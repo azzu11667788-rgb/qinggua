@@ -352,24 +352,13 @@ fun CarouselSession(
      * dir: -1 左滑(推进/保留)  1 右滑(回看)
      */
     suspend fun flingHorizontal(dir: Int, vx: Float) {
-        // 用窗口有效速度，滤掉单帧尖峰；轻滑不再偶发触发中等甩
+        // 用窗口有效速度，滤掉单帧尖峰（末帧手抖不会误判）。
         val speed = effectiveVx()
-        // 力度 → 惯性追加张数。中等及以上门槛再次抬高，轻滑/轻甩稳定落在 0~1 档：
-        //   <1700        → 0（只翻跟手距离，一张张翻）
-        //   1700~3000    → 1（轻甩，多翻 1 张）
-        //   3000~4200    → 2（中等甩，要明显比轻甩用力）
-        //   4200~5600    → 3
-        //   5600~7500    → 4
-        //   >7500        → 5（重甩，需真正快速大幅甩动）
-        // 用窗口平均速度判定，单帧尖峰已被滤掉，档位不再重叠误触发。
-        val extra = when {
-            speed > 7500f -> 5
-            speed > 5600f -> 4
-            speed > 4200f -> 3
-            speed > 3000f -> 2
-            speed > 1700f -> 1
-            else -> 0
-        }
+        // 只有两档，去掉中间档——中间档太容易和轻滑撞上：
+        //   速度 < 4500  → 轻滑，只翻 1 张
+        //   速度 ≥ 4500  → 重滑，一次翻 10 张
+        // 跟手拖了几张都不叠加惯性：轻滑恒 1 张，重滑恒 10 张，档位绝不重叠。
+        val heavy = speed >= 4500f
         // 方向侧实际铺出的可用张数
         val avail = flingCards.count { (_, slot) -> if (dir < 0) slot > 0 else slot < 0 }
         if (avail == 0) {
@@ -378,10 +367,8 @@ fun CarouselSession(
             page.animateTo(0f, flowBackSpec()) { pageVal = value }
             return
         }
-        // 跟手张数（取绝对值）+ 惯性。慢滑（extra=0、跟手<0.5）自然吸附到 1 张。
-        val dragged = abs(pageVal)
-        val raw = if (dragged + extra <= 0.5f) 1 else kotlin.math.round(dragged + extra).toInt()
-        val steps = raw.coerceIn(1, avail)
+        // 轻滑=1 张、重滑=10 张，受可用张数限制。不受跟手拖动张数影响。
+        val steps = (if (heavy) 10 else 1).coerceIn(1, avail)
 
         // 收集实际要处理的 index（跳过 trash），与 prepareFling 顺序一致。
         // dir=-1(左滑)推进 index 增大 → i -= dir；dir=+1(右滑)回看 index 减小。
@@ -741,7 +728,9 @@ private fun CarouselCard(
                 val s = 1f - dist * 0.14f
                 scaleX = s
                 scaleY = s
-                alpha = 1f - dist * 0.26f
+                // 卡片恒为不透明：滑动到一半时下一张直接盖过来，
+                // 不再半透明叠加出重影（原 alpha=1-dist*0.26 会在中途把两张都变淡）。
+                alpha = 1f
             },
         contentAlignment = Alignment.Center
     ) {
