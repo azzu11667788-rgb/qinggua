@@ -74,16 +74,19 @@ fun MediaViewer(
     items: List<MediaItem>,
     initialIndex: Int = 0,
     videoAutoPlay: Boolean = true,
-    onClose: () -> Unit,
+    // 回传关闭时停留的页码，列表页据此定位到最后看的那张
+    onClose: (Int) -> Unit,
     onRequestLandscape: (MediaItem) -> Unit = {},
-    // 待定页专用：全屏底部直接保留/删除，不用退回列表再操作
+    // 全屏底部直接操作，不用退回列表再操作（待定/已保留/回收箱共用）
     showActions: Boolean = false,
+    actionLeftLabel: String = "保留",
+    actionRightLabel: String = "删除",
     onKeep: (MediaItem, Int) -> Unit = { _, _ -> },
     onDelete: (MediaItem, Int) -> Unit = { _, _ -> }
 ) {
     if (items.isEmpty()) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            IconButton(onClick = onClose, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
+            IconButton(onClick = { onClose(0) }, modifier = Modifier.align(Alignment.TopStart).padding(12.dp)) {
                 Icon(Icons.Rounded.Close, "关闭", tint = Color.White)
             }
             Text("没有可查看的内容", color = Color.White, modifier = Modifier.align(Alignment.Center))
@@ -117,7 +120,7 @@ fun MediaViewer(
                         ZoomableImage(
                             item = item,
                             onZoomChanged = { zoomed = it },
-                            onSingleTap = onClose
+                            onSingleTap = { onClose(pagerState.currentPage) }
                         )
                     }
                 }
@@ -133,7 +136,7 @@ fun MediaViewer(
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            IconButton(onClick = onClose) {
+            IconButton(onClick = { onClose(pagerState.currentPage) }) {
                 Icon(Icons.Rounded.Close, "关闭", tint = Color.White)
             }
             Text("${pagerState.currentPage + 1} / ${items.size}", color = Color.White, fontSize = 14.sp)
@@ -160,7 +163,7 @@ fun MediaViewer(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ActionButton(
-                    "保留",
+                    actionLeftLabel,
                     onClick = { onKeep(items[pagerState.currentPage], pagerState.currentPage) },
                     modifier = Modifier.weight(1f),
                     color = C.Keep,
@@ -168,7 +171,7 @@ fun MediaViewer(
                 )
                 Spacer(Modifier.width(14.dp))
                 ActionButton(
-                    "删除",
+                    actionRightLabel,
                     onClick = { onDelete(items[pagerState.currentPage], pagerState.currentPage) },
                     modifier = Modifier.weight(1f),
                     color = C.Delete,

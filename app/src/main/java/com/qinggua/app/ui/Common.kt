@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -67,7 +69,9 @@ fun MediaGrid(
     viewWithSelection: Boolean = false,
     onSelectStart: (Long) -> Unit = {},
     onSelectEnter: (Long) -> Unit = {},
-    onSelectEnd: () -> Unit = {}
+    onSelectEnd: () -> Unit = {},
+    // 关闭全屏后滚动定位到指定格子；second 为递增计数，保证重复定位也能触发
+    focus: Pair<Int, Long>? = null
 ) {
     if (items.isEmpty()) {
         Box(if (fill) modifier.fillMaxSize() else modifier, contentAlignment = Alignment.Center) {
@@ -79,6 +83,13 @@ fun MediaGrid(
     var gridSize by remember { mutableStateOf(IntSize.Zero) }
     var dragActive by remember { mutableStateOf(false) }
     var lastIndex by remember { mutableIntStateOf(-1) }
+    val gridState = rememberLazyGridState()
+    LaunchedEffect(focus?.second) {
+        val idx = focus?.first
+        if (idx != null && idx in items.indices) {
+            gridState.scrollToItem(idx)
+        }
+    }
 
     fun indexAt(x: Float, y: Float): Int {
         val cell = gridSize.width / 3f
@@ -98,6 +109,7 @@ fun MediaGrid(
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(3),
+        state = gridState,
         modifier = (if (fill) modifier.fillMaxSize() else modifier)
             .onGloballyPositioned { gridSize = it.size }
             .pointerInput(viewWithSelection, items.size) {

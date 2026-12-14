@@ -665,13 +665,21 @@ fun CarouselSession(
     if (viewingId != null && viewerIndex < 0) {
         LaunchedEffect(viewingId) { viewingId = null }
     }
+    androidx.activity.compose.BackHandler(viewingId != null) { viewingId = null }
     if (viewerIndex >= 0) {
         Box(modifier = Modifier.fillMaxSize().zIndex(50f)) {
             MediaViewer(
                 items = viewerItems,
                 initialIndex = viewerIndex,
                 videoAutoPlay = videoAutoPlay,
-                onClose = { viewingId = null },
+                onClose = { page ->
+                    // 回到小图时停在刚才看的最后一张，而不是最初点开的那张
+                    viewerItems.getOrNull(page)?.let { target ->
+                        val idx = session.indexOfFirst { it.id == target.id }
+                        if (idx >= 0) jumpTo(idx)
+                    }
+                    viewingId = null
+                },
                 onRequestLandscape = onRequestLandscape
             )
         }

@@ -30,8 +30,19 @@ fun KeptScreen(vm: AppViewModel) {
     all.size
     var selected by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var viewingIndex by remember { mutableStateOf<Int?>(null) }
+    var focus by remember { mutableStateOf<Pair<Int, Long>?>(null) }
     val settings by vm.settings.collectAsState()
     val aliveSelected = selected.intersect(items.map { it.id }.toSet())
+
+    fun focusOn(page: Int) {
+        focus = page.coerceIn(0, items.lastIndex) to android.os.SystemClock.elapsedRealtime()
+    }
+
+    // 边缘返回先关全屏，不直接退出 App
+    androidx.activity.compose.BackHandler(viewingIndex != null) {
+        viewingIndex?.let { focusOn(it) }
+        viewingIndex = null
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
@@ -53,9 +64,14 @@ fun KeptScreen(vm: AppViewModel) {
             viewWithSelection = true,
             selected = aliveSelected,
             onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
-            onTap = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) },
+            onTap = { item ->
+                val idx = items.indexOf(item).coerceAtLeast(0)
+                focusOn(idx)
+                viewingIndex = idx
+            },
             onSelectStart = { id -> selected = selected + id },
             onSelectEnter = { id -> if (id !in selected) selected = selected + id },
+            focus = focus,
             modifier = Modifier.weight(1f),
             fill = false
         )
@@ -96,7 +112,21 @@ fun KeptScreen(vm: AppViewModel) {
             items = items,
             initialIndex = idx,
             videoAutoPlay = settings.videoAutoPlay,
-            onClose = { viewingIndex = null }
+            onClose = { page ->
+                focusOn(page)
+                viewingIndex = null
+            },
+            showActions = true,
+            actionLeftLabel = "移回待整理",
+            actionRightLabel = "删除",
+            onKeep = { item, page ->
+                vm.backToUnreviewed(setOf(item.id), desc = "已保留移回待整理 1 张")
+                if (page >= items.size - 1) viewingIndex = null
+            },
+            onDelete = { item, page ->
+                vm.moveBatch(setOf(item.id), Bucket.TRASH, desc = "已保留移到回收箱 1 张")
+                if (page >= items.size - 1) viewingIndex = null
+            }
         )
     }
     }

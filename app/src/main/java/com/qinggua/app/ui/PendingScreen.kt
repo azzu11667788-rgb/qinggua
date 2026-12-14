@@ -49,6 +49,19 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
     var reviewingIndex by remember { mutableStateOf<Int?>(null) }
     var viewingIndex by remember { mutableStateOf<Int?>(null) }
     var landscapeItem by remember { mutableStateOf<MediaItem?>(null) }
+    var focus by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+
+    fun focusOn(page: Int) {
+        focus = page.coerceIn(0, items.lastIndex) to android.os.SystemClock.elapsedRealtime()
+    }
+
+    // 边缘返回逐层退出：横屏播放 → 全屏看图 → 二次审核
+    androidx.activity.compose.BackHandler(reviewingIndex != null) { reviewingIndex = null }
+    androidx.activity.compose.BackHandler(viewingIndex != null) {
+        viewingIndex?.let { focusOn(it) }
+        viewingIndex = null
+    }
+    androidx.activity.compose.BackHandler(landscapeItem != null) { landscapeItem = null }
 
     LaunchedEffect(items.size) {
         val idx = reviewingIndex
@@ -109,7 +122,12 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
                     selectionMode = false,
                     selected = emptySet(),
                     onToggle = {},
-                    onTap = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) }
+                    onTap = { item ->
+                        val idx = items.indexOf(item).coerceAtLeast(0)
+                        focusOn(idx)
+                        viewingIndex = idx
+                    },
+                    focus = focus
                 )
             }
         }
@@ -119,7 +137,10 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
                 items = items,
                 initialIndex = idx,
                 videoAutoPlay = settings.videoAutoPlay,
-                onClose = { viewingIndex = null },
+                onClose = { page ->
+                    focusOn(page)
+                    viewingIndex = null
+                },
                 onRequestLandscape = { landscapeItem = it },
                 showActions = true,
                 onKeep = { item, page -> classifyFromViewer(item, page, SwipeAction.KEEP) },

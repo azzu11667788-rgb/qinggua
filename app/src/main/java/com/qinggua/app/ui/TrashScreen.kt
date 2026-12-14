@@ -45,15 +45,40 @@ fun TrashScreen(vm: AppViewModel) {
     var pendingTargets by remember { mutableStateOf<List<MediaItem>>(emptyList()) }
     var viewingIndex by remember { mutableStateOf<Int?>(null) }
     var landscapeItem by remember { mutableStateOf<MediaItem?>(null) }
+    var focus by remember { mutableStateOf<Pair<Int, Long>?>(null) }
+    // 全屏里点「彻底删除」时记住页码，真删后让全屏继续停在同一位置或自动关闭
+    var viewerDeletePage by remember { mutableStateOf<Int?>(null) }
+
+    fun focusOn(page: Int) {
+        focus = page.coerceIn(0, items.lastIndex) to android.os.SystemClock.elapsedRealtime()
+    }
+
+    fun finishViewerDelete() {
+        val page = viewerDeletePage ?: return
+        viewerDeletePage = null
+        viewingIndex = if (page >= items.size - 1) null else page
+    }
 
     val deleteLauncher: ActivityResultLauncher<IntentSenderRequest> =
         rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
             if (result.resultCode == android.app.Activity.RESULT_OK) {
                 vm.onDeleted(pendingTargets.map { it.id })
                 selected = emptySet()
+                finishViewerDelete()
             }
             pendingTargets = emptyList()
         }
+
+    // 边缘返回逐层退出：确认弹窗 → 横屏播放 → 全屏看图
+    androidx.activity.compose.BackHandler(confirmDelete) {
+        confirmDelete = false
+        viewerDeletePage = null
+    }
+    androidx.activity.compose.BackHandler(viewingIndex != null) {
+        viewingIndex?.let { focusOn(it) }
+        viewingIndex = null
+    }
+    androidx.activity.compose.BackHandler(landscapeItem != null) { landscapeItem = null }
 
     val aliveSelected = selected.intersect(items.map { it.id }.toSet())
 
@@ -65,6 +90,17 @@ fun TrashScreen(vm: AppViewModel) {
             confirmDelete = true
         } else {
             executeDelete(context, targets, deleteLauncher, vm) { selected = emptySet() }
+        }
+    }
+
+    // 全屏看图里的「彻底删除」复用同一套系统删除确认流程
+    fun deleteFromViewer(item: MediaItem, page: Int) {
+        viewerDeletePage = page
+        pendingTargets = listOf(item)
+        if (settings.trashConfirm) {
+            confirmDelete = true
+        } else {
+            executeDelete(context, listOf(item), deleteLauncher, vm) { finishViewerDelete() }
         }
     }
 
@@ -92,10 +128,19 @@ fun TrashScreen(vm: AppViewModel) {
             viewWithSelection = true,
             selected = aliveSelected,
             onToggle = { id -> selected = if (id in selected) selected - id else selected + id },
-            onTap = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) },
-            onLongPress = { item -> viewingIndex = items.indexOf(item).coerceAtLeast(0) },
+            onTap = { item ->
+                val idx = items.indexOf(item).coerceAtLeast(0)
+                focusOn(idx)
+                viewingIndex = idx
+            },
+            onLongPress = { item ->
+                val idx = items.indexOf(item).coerceAtLeast(0)
+                focusOn(idx)
+                viewingIndex = idx
+            },
             onSelectStart = { id -> selected = selected + id },
             onSelectEnter = { id -> if (id !in selected) selected = selected + id },
+            focus = focus,
             modifier = Modifier.weight(1f),
             fill = false
         )
@@ -132,8 +177,19 @@ fun TrashScreen(vm: AppViewModel) {
             items = items,
             initialIndex = idx,
             videoAutoPlay = settings.videoAutoPlay,
-            onClose = { viewingIndex = null },
-            onRequestLandscape = { landscapeItem = it }
+            onClose = { page ->
+                focusOn(page)
+                viewingIndex = null
+            },
+            onRequestLandscape = { landscapeItem = it },
+            showActions = true,
+            actionLeftLabel = "移回待整理",
+            actionRightLabel = "彻底删除",
+            onKeep = { item, page ->
+                vm.backToUnreviewed(setOf(item.id), desc = "已从回收箱恢复 1 张")
+                if (page >= items.size - 1) viewingIndex = null
+            },
+            onDelete = { item, page -> deleteFromViewer(item, page) }
         )
     }
 
@@ -153,11 +209,17 @@ fun TrashScreen(vm: AppViewModel) {
             confirmButton = {
                 TextButton(onClick = {
                     confirmDelete = false
-                    executeDelete(context, pendingTargets, deleteLauncher, vm) { selected = emptySet() }
+                    executeDelete(context, pendingTargets, deleteLauncher, vm) {
+                        selected = emptySet()
+                        finishViewerDelete()
+                    }
                 }) { Text("确认删除", color = C.Delete) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDelete = false }) { Text("取消") }
+                TextButton(onClick = {
+                    confirmDelete = false
+                    viewerDeletePage = null
+                }) { Text("取消") }
             }
         )
     }

@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -198,6 +200,7 @@ class MainActivity : FragmentActivity() {
 
     @Composable
     private fun MainScaffold(vm: AppViewModel) {
+        val activity = LocalContext.current as? android.app.Activity
         var tab by remember { mutableStateOf(Tab.SWIPE) }
         var lane by remember { mutableStateOf(Lane.PHOTO) }
         var showFilter by remember { mutableStateOf(false) }
@@ -207,6 +210,7 @@ class MainActivity : FragmentActivity() {
         val settings by vm.settings.collectAsState()
         val handbookReq by vm.handbookRequest.collectAsState()
         var showHandbook by remember { mutableStateOf(!settings.handbookSeen) }
+        var lastBackAt by remember { mutableLongStateOf(0L) }
 
         // 手动请求教学（手势说明 / 设置里重新学习）时显示
         androidx.compose.runtime.LaunchedEffect(handbookReq) {
@@ -224,6 +228,28 @@ class MainActivity : FragmentActivity() {
             showHandbook = false
             if (!settings.handbookSeen) {
                 vm.updateSettings { it.copy(handbookSeen = true) }
+            }
+        }
+
+        // 注册顺序在子页面之前：子页面的全屏/对话框 BackHandler 后注册，优先接管。
+        // 边缘滑动返回时先关浮层，再从子页回到「整理」主页，不会一步退回手机桌面。
+        BackHandler(enabled = showHandbook || showFilter || showPending) {
+            when {
+                showHandbook -> dismissHandbook()
+                showFilter -> showFilter = false
+                showPending -> showPending = false
+            }
+        }
+        BackHandler(enabled = !showHandbook && !showFilter && !showPending && tab != Tab.SWIPE) {
+            tab = Tab.SWIPE
+        }
+        BackHandler(enabled = !showHandbook && !showFilter && !showPending && tab == Tab.SWIPE) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastBackAt < 2000L) {
+                activity?.finish()
+            } else {
+                lastBackAt = now
+                vm.notify("再滑一次返回键退出清瓜")
             }
         }
 
