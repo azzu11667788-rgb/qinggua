@@ -65,6 +65,7 @@ import com.qinggua.app.ui.LockScreen
 import com.qinggua.app.ui.PendingScreen
 import com.qinggua.app.ui.QingGuaTheme
 import com.qinggua.app.ui.SettingsScreen
+import com.qinggua.app.ui.Skins
 import com.qinggua.app.ui.SwipeScreen
 import com.qinggua.app.ui.TrashScreen
 import kotlinx.coroutines.launch
@@ -76,11 +77,14 @@ class MainActivity : FragmentActivity() {
         setContent {
             val vm: AppViewModel = viewModel()
             val settings by vm.settings.collectAsState()
-            val dark = when (settings.themeMode) {
+            val themeDark = when (settings.themeMode) {
                 1 -> false
                 2 -> true
                 else -> isSystemInDarkTheme()
             }
+            // 选了具体皮肤后以皮肤本身配色为主，不再被显示模式的明暗覆盖。
+            // 默认「清瓜本味」没有独立主张，仍按显示模式走浅色/夜间。
+            val dark = if (settings.skin == Skins.FRESH) themeDark else false
             QingGuaTheme(darkTheme = dark, skin = settings.skin) {
                 AppEntry(vm)
             }

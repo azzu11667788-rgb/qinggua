@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,7 +60,9 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.qinggua.app.data.MediaItem
 import com.qinggua.app.util.Format
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * 全屏查看器：左右滑动切换，图片完整显示，视频可直接播放。
@@ -111,7 +114,11 @@ fun MediaViewer(
                             onRequestLandscape = { onRequestLandscape(item) }
                         )
                     } else {
-                        ZoomableImage(item = item, onZoomChanged = { zoomed = it })
+                        ZoomableImage(
+                            item = item,
+                            onZoomChanged = { zoomed = it },
+                            onSingleTap = onClose
+                        )
                     }
                 }
             }
@@ -134,7 +141,7 @@ fun MediaViewer(
 
         if (!items[pagerState.currentPage].isVideo) {
             Text(
-                text = if (zoomed) "双击复位 · 双指缩放" else "左右滑动切换 · 双击放大",
+                text = if (zoomed) "双击复位 · 双指缩放 · 单击退出" else "左右滑动切换 · 双击放大 · 单击退出",
                 color = Color(0xAAFFFFFF),
                 fontSize = 11.sp,
                 modifier = Modifier
@@ -174,15 +181,22 @@ fun MediaViewer(
 
 /**
  * 可缩放大图：双指捏合缩放、放大后单指拖动、双击在 1x/2x 之间切换。
- * 缩放中心固定在画面中央，平移量按放大倍数限制，图片不会被拖出屏幕。
+ * 1x 单指不消费事件，交给外层 HorizontalPager 做左右翻页；放大后才接管拖动。
+ * 单击退出全屏回到小图（延时 300ms 等待第二击，避免和双击缩放打架）。
  */
 @Composable
-private fun ZoomableImage(item: MediaItem, onZoomChanged: (Boolean) -> Unit) {
+private fun ZoomableImage(
+    item: MediaItem,
+    onZoomChanged: (Boolean) -> Unit,
+    onSingleTap: () -> Unit
+) {
     var scale by remember { mutableFloatStateOf(1f) }
     var offsetX by remember { mutableFloatStateOf(0f) }
     var offsetY by remember { mutableFloatStateOf(0f) }
     var size by remember { mutableStateOf(IntSize.Zero) }
     var lastTapAt by remember { mutableLongStateOf(0L) }
+    var closeJob by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
 
     fun clampPan(x: Float, y: Float, s: Float): Pair<Float, Float> {
         val maxX = size.width * (s - 1f) * 0.5f
@@ -199,7 +213,6 @@ private fun ZoomableImage(item: MediaItem, onZoomChanged: (Boolean) -> Unit) {
                 // 避免两个 pointerInput 互相抢事件导致双击或捏合失效。
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
                     var lastCentroid: Offset? = null
                     var lastDistance = 0f
                     var lastCount = 0
@@ -236,7 +249,11 @@ private fun ZoomableImage(item: MediaItem, onZoomChanged: (Boolean) -> Unit) {
                         lastCentroid = if (active.isEmpty()) null else centroid
                         lastDistance = distance
                         lastCount = active.size
-                        event.changes.forEach { it.consume() }
+                        // 关键：1x 单指不消费，把左右划交给 HorizontalPager；
+                        // 只有捏合中或已经放大才消费，用于拖动大图。
+                        if (active.size >= 2 || scale > 1f) {
+                            event.changes.forEach { it.consume() }
+                        }
                         if (active.isEmpty()) break
                         maxMove = maxOf(maxMove, (centroid - down.position).getDistance())
                     }
@@ -244,6 +261,8 @@ private fun ZoomableImage(item: MediaItem, onZoomChanged: (Boolean) -> Unit) {
                     if (!didZoom && maxMove < 12f) {
                         val now = android.os.SystemClock.elapsedRealtime()
                         if (now - lastTapAt < 320L) {
+                            closeJob?.cancel()
+                            closeJob = null
                             if (scale > 1f) {
                                 scale = 1f
                                 offsetX = 0f
@@ -259,6 +278,12 @@ private fun ZoomableImage(item: MediaItem, onZoomChanged: (Boolean) -> Unit) {
                             lastTapAt = 0L
                         } else {
                             lastTapAt = now
+                            // 单击延时退出：若 300ms 内出现第二击，上面会取消并改为缩放
+                            closeJob?.cancel()
+                            closeJob = scope.launch {
+                                delay(300L)
+                                onSingleTap()
+                            }
                         }
                     }
                 }

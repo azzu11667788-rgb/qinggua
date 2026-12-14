@@ -51,7 +51,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("设置", "清瓜 · 版本 4.15") {
+        ScreenHeader("设置", "清瓜 · 版本 4.16") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }
@@ -324,7 +324,11 @@ private fun SkinRow(current: Int, onPick: (Int) -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("皮肤", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             Spacer(Modifier.width(6.dp))
-            Text("切换后立即改变 App 配色", color = C.Ink3, fontSize = 10.sp)
+            Text(
+                if (current == Skins.FRESH) "切换后立即改变 App 配色" else "当前皮肤配色优先，不随显示模式变化",
+                color = C.Ink3,
+                fontSize = 10.sp
+            )
         }
         Spacer(Modifier.height(12.dp))
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
