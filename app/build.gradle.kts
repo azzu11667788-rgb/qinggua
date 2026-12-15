@@ -11,8 +11,8 @@ android {
         applicationId = "com.qinggua.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 35
-        versionName = "4.21"
+        versionCode = 36
+        versionName = "4.22"
     }
 
     buildTypes {
