@@ -233,10 +233,23 @@ class MainActivity : FragmentActivity() {
             if (handbookReq > 0) showHandbook = true
         }
 
+        // 切换页面立即清掉提示。放在 toast effect 之前声明，避免首帧把刚设置的提示误清。
+        androidx.compose.runtime.LaunchedEffect(tab, showFilter, showPending, showHandbook) {
+            visibleToast = null
+        }
+
+        // 显示并消费 toast。注意：不能在同一个 effect 里 clearToast + delay —— 
+        // clearToast 会改变 toast 的值从而重启本 effect，delay 被取消，提示就永远不消失。
         androidx.compose.runtime.LaunchedEffect(toast) {
             toast?.let {
                 visibleToast = it
                 vm.clearToast()
+            }
+        }
+
+        // 独立计时：提示显示 1 秒后消失
+        androidx.compose.runtime.LaunchedEffect(visibleToast) {
+            if (visibleToast != null) {
                 kotlinx.coroutines.delay(1000)
                 visibleToast = null
             }
