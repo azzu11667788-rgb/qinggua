@@ -228,7 +228,7 @@ fun SwipeCard(
         Box(Modifier.align(Alignment.TopEnd).padding(16.dp).then(trashAlpha)) {
             DirectionStamp(
                 icon = Icons.Rounded.Delete,
-                label = "删除",
+                label = "移到回收箱",
                 color = C.Delete,
                 bg = C.DeleteBg,
                 tilt = 12f

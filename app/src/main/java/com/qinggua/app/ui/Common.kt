@@ -74,7 +74,12 @@ fun MediaGrid(
     focus: Pair<Int, Long>? = null
 ) {
     if (items.isEmpty()) {
-        Box(if (fill) modifier.fillMaxSize() else modifier, contentAlignment = Alignment.Center) {
+        // weight(1f) 只撑高度不撑宽度，Box 会按内容宽度靠左 → 文字被贴到左边缘。
+        // 这里强制撑满宽度后再居中，保证空态文字在两个页面都水平居中。
+        Box(
+            modifier.fillMaxWidth().then(if (fill) Modifier.fillMaxSize() else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
             Text("这里还没有内容", color = C.Ink3, fontSize = 14.sp)
         }
         return

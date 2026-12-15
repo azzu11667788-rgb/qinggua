@@ -115,7 +115,7 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
                         .background(C.PendingBg)
                         .padding(horizontal = 18.dp, vertical = 10.dp)
                 ) {
-                    Text("这里只能左滑保留或右滑删除，不能再次待定", color = C.Pending, fontSize = 12.sp)
+                    Text("这里只能左滑保留或右滑移到回收箱，不能再次待定", color = C.Pending, fontSize = 12.sp)
                 }
                 MediaGrid(
                     items = items,
@@ -143,6 +143,8 @@ fun PendingScreen(vm: AppViewModel, onBack: () -> Unit) {
                 },
                 onRequestLandscape = { landscapeItem = it },
                 showActions = true,
+                actionLeftLabel = "保留",
+                actionRightLabel = "移到回收箱",
                 onKeep = { item, page -> classifyFromViewer(item, page, SwipeAction.KEEP) },
                 onDelete = { item, page -> classifyFromViewer(item, page, SwipeAction.TRASH) }
             )
@@ -213,7 +215,7 @@ private fun PendingReview(
                 )
                 Spacer(Modifier.width(12.dp))
                 ActionButton(
-                    "删除",
+                    "移到回收箱",
                     onClick = { onSwiped(SwipeAction.TRASH) },
                     modifier = Modifier.weight(1f),
                     color = C.Delete,

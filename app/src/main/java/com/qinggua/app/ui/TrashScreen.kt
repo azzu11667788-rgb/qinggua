@@ -148,10 +148,10 @@ fun TrashScreen(vm: AppViewModel) {
         Box(modifier = Modifier.fillMaxWidth().background(C.Surface).padding(horizontal = 16.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 ActionButton(
-                    "恢复所选",
+                    "移回待整理",
                     onClick = {
                         if (aliveSelected.isEmpty()) { vm.notify("先选择照片"); return@ActionButton }
-                        vm.backToUnreviewed(aliveSelected, desc = "已从回收箱恢复 ${aliveSelected.size} 张")
+                        vm.backToUnreviewed(aliveSelected, desc = "已从回收箱移回待整理 ${aliveSelected.size} 张")
                         selected = emptySet()
                     },
                     modifier = Modifier.weight(1f),
@@ -161,7 +161,7 @@ fun TrashScreen(vm: AppViewModel) {
                 )
                 Spacer(Modifier.width(12.dp))
                 ActionButton(
-                    "删除所选${if (aliveSelected.isNotEmpty()) " (${aliveSelected.size})" else ""}",
+                    "彻底删除${if (aliveSelected.isNotEmpty()) " (${aliveSelected.size})" else ""}",
                     onClick = { requestRealDelete() },
                     modifier = Modifier.weight(1f),
                     color = C.Delete,
@@ -186,7 +186,7 @@ fun TrashScreen(vm: AppViewModel) {
             actionLeftLabel = "移回待整理",
             actionRightLabel = "彻底删除",
             onKeep = { item, page ->
-                vm.backToUnreviewed(setOf(item.id), desc = "已从回收箱恢复 1 张")
+                vm.backToUnreviewed(setOf(item.id), desc = "已从回收箱移回待整理 1 张")
                 if (page >= items.size - 1) viewingIndex = null
             },
             onDelete = { item, page -> deleteFromViewer(item, page) }
