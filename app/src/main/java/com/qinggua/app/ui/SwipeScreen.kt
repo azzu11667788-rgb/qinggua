@@ -56,6 +56,10 @@ fun SwipeScreen(
         rocketModel = rocketModel,
         deleteEffect = settings.deleteEffect,
         meritText = settings.meritText,
+        gestureLeft = settings.gestureLeft,
+        gestureRight = settings.gestureRight,
+        gestureUp = settings.gestureUp,
+        gestureDown = settings.gestureDown,
         onRequestLandscape = { landscapeItem = it },
         banner = { SwipeBanner(vm, lane, onLaneChange, onOpenFilter) }
     )

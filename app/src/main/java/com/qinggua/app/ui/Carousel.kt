@@ -68,6 +68,7 @@ import coil.compose.AsyncImage
 import com.qinggua.app.R
 import com.qinggua.app.data.AppViewModel
 import com.qinggua.app.data.Bucket
+import com.qinggua.app.data.GestureAction
 import com.qinggua.app.data.Lane
 import com.qinggua.app.data.MediaItem
 import com.qinggua.app.data.SwipeAction
@@ -101,6 +102,10 @@ fun CarouselSession(
     rocketModel: Any,
     deleteEffect: Int,
     meritText: String,
+    gestureLeft: GestureAction,
+    gestureRight: GestureAction,
+    gestureUp: GestureAction,
+    gestureDown: GestureAction,
     onRequestLandscape: (MediaItem) -> Unit,
     banner: @Composable () -> Unit
 ) {
@@ -188,6 +193,8 @@ fun CarouselSession(
     var flingDir by remember { mutableIntStateOf(-1) }
     // 横向手势一旦判定就锁定，避免拖动中途轻微纵向分量导致画面跳回
     var horizontalLocked by remember { mutableStateOf(false) }
+    // 本次手势锁定后绑定的动作（方向只负责触发，动作决定动画与数据方向）
+    var lockedAction by remember { mutableStateOf<GestureAction?>(null) }
     val maxFling = 10   // 一次甩动最多跟手/惯性滑过的张数（同时铺卡数，兼顾低端机性能）
 
     // 统一复位所有手势瞬态。任何收尾路径（含被取消）都必须调用，
@@ -199,6 +206,7 @@ fun CarouselSession(
         vert.snapTo(0f); vertVal = 0f
         flingCards = emptyList()
         horizontalLocked = false
+        lockedAction = null
         velSamples.clear()
         lastDragTime = 0L
     }
@@ -264,14 +272,21 @@ fun CarouselSession(
 
     val canSwipe = configuration.orientation == Configuration.ORIENTATION_PORTRAIT
 
-    // 只剩最后一张未整理图片时，左右槽留空，不再摆出之前已处理过的图片
-    val remaining = session.count { (buckets[it.id] ?: Bucket.UNREVIEWED) == Bucket.UNREVIEWED }
-    val showNeighbors = remaining > 1
-    // 相邻槽若正是刚删掉（已进回收箱）的图，就留空，不再把它摆回来。
-    // 注意：这里只判断紧邻的 cursor±1 这张，不往前另找一张替代——用户要的就是删掉后该侧空出来。
-    val prev = if (showNeighbors) session.getOrNull(cursor - 1)?.takeIf { vm.bucketOf(it.id) != Bucket.TRASH } else null
+    // 左右槽各从 cursor±1 起，跳过已删（回收箱）的图，补上最近一张还在的图。
+    // 这样删掉相邻那张后，该侧不会空着、也不会把删掉的图摆回来，而是接着显示再往外的那张。
+    // 注意只在 session 边界内查找，越界（第一张的左边 / 最后一张的右边）仍留空。
+    fun neighborAt(start: Int, step: Int): MediaItem? {
+        var i = start
+        while (i in session.indices) {
+            val item = session[i]
+            if (vm.bucketOf(item.id) != Bucket.TRASH) return item
+            i += step
+        }
+        return null
+    }
+    val prev = neighborAt(cursor - 1, -1)
     val cur = session.getOrNull(cursor)
-    val next = if (showNeighbors) session.getOrNull(cursor + 1)?.takeIf { vm.bucketOf(it.id) != Bucket.TRASH } else null
+    val next = neighborAt(cursor + 1, 1)
     bucketsSize
     allSize
 
@@ -322,6 +337,60 @@ fun CarouselSession(
     }
 
     /**
+     * 动作决定画面方向：回看=往回翻(dir=+1)，其余=往前翻(dir=-1)。
+     * 方向手势只负责触发哪个动作，动画与数据方向始终由动作本身决定，不会中途反转。
+     */
+    fun dirFor(action: GestureAction): Int = if (action == GestureAction.REVIEW) 1 else -1
+
+    /**
+     * 纵向单张动作：根据自定义映射处理当前图并前进。
+     * 返回 true 表示已处理（含回看），false 表示这个方向没绑定有效动作。
+     */
+    suspend fun applyVertical(action: GestureAction) {
+        if (action == GestureAction.REVIEW) {
+            // 纵向绑了回看：退回上一张（不改变分类），动画走右滑回看的手感
+            goBack()
+            page.snapTo(1f); pageVal = 1f
+            page.animateTo(0f, tween(180, easing = FastOutSlowInEasing)) { pageVal = value }
+            return
+        }
+        val item = session.getOrNull(cursor) ?: return
+        val swipeAction = when (action) {
+            GestureAction.KEEP -> SwipeAction.KEEP
+            GestureAction.TRASH -> SwipeAction.TRASH
+            GestureAction.PENDING -> SwipeAction.PENDING
+            GestureAction.REVIEW -> return
+        }
+        if (action == GestureAction.TRASH) {
+            // 删除：飞出卡交给独立覆盖层
+            seq += 1
+            flyers.add(Flyer(seq, item, deleteEffect))
+            spawnBurst(deleteEffect)
+            if (deleteEffect == 4) {
+                seq += 1
+                merits.add(MeritItem(seq, ((seq % 3) - 1) * 58f))
+                while (merits.size > 8) merits.removeAt(0)
+            }
+            page.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) { pageVal = value }
+        } else if (action == GestureAction.PENDING) {
+            vert.animateTo(cardStep * 1.3f, tween(130, easing = FastOutSlowInEasing)) { vertVal = value }
+        } else {
+            page.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) { pageVal = value }
+        }
+        advance(swipeAction)
+    }
+
+    /** 横向批量动作的提交：根据映射决定保留 / 回看 / 删除 / 待定 */
+    fun commitHorizontal(ids: List<Long>, action: GestureAction, picked: List<Int>) {
+        when (action) {
+            GestureAction.REVIEW -> vm.revertKeepRange(ids, lane, picked.last())
+            GestureAction.KEEP -> vm.swipeBatch(ids, SwipeAction.KEEP, lane, cursor, picked.last())
+            GestureAction.TRASH -> vm.swipeBatch(ids, SwipeAction.TRASH, lane, cursor, picked.last())
+            GestureAction.PENDING -> vm.swipeBatch(ids, SwipeAction.PENDING, lane, cursor, picked.last())
+        }
+    }
+
+    /**
      * 拖动开始判定为横向时，一次性铺开滑动方向上要用的卡（跳过回收箱）。
      * 之后跟手阶段只改 pageVal（graphicsLayer 实时读取），不重组、不重载图片。
      * slot 相对当前 cursor：当前卡 0，左滑方向 +1/+2...，右滑方向 -1/-2...，反方向留 1 张供小幅回让。
@@ -356,7 +425,7 @@ fun CarouselSession(
      * 这里叠加惯性、吸附到整数张，弹性收尾后一次性批量提交数据（只写一次盘）。
      * dir: -1 左滑(推进/保留)  1 右滑(回看)
      */
-    suspend fun flingHorizontal(dir: Int, vx: Float) {
+    suspend fun flingHorizontal(dir: Int, vx: Float, action: GestureAction) {
         // 有效速度仅用于收尾动画手感，不再作为档位判定——速度判定太容易和轻滑撞上。
         val speed = effectiveVx()
         // 改为「长滑」判定：看手指实际拖过的距离（跟手翻过的张数 abs(pageVal)），与速度无关。
@@ -399,14 +468,9 @@ fun CarouselSession(
         page.snapTo(pageVal)
         page.animateTo(target, flowSpec(speed, moved)) { pageVal = value }
 
-        // 一次性提交：左滑把划过的张全标记保留 / 右滑回看时把划过的已保留项
-        // 恢复成滑动前的分类，底部"已保留"数字随之减少
+        // 一次性提交：按绑定的动作处理划过的这些张（保留/回看/删除/待定只写一次盘）
         val ids = picked.mapNotNull { session.getOrNull(it)?.id }
-        if (dir < 0) {
-            vm.swipeKeepRange(ids, lane, cursor, picked.last())
-        } else {
-            vm.revertKeepRange(ids, lane, picked.last())
-        }
+        commitHorizontal(ids, action, picked)
         cursor = picked.last()
         page.snapTo(0f); pageVal = 0f
         vert.snapTo(0f); vertVal = 0f
@@ -428,7 +492,8 @@ fun CarouselSession(
                     if (viewingId == null) cur?.let { viewingId = it.id }
                 })
             }
-            .pointerInput(canSwipe, session.size, cursor, viewingId != null) {
+            .pointerInput(canSwipe, session.size, cursor, viewingId != null,
+                gestureLeft, gestureRight, gestureUp, gestureDown) {
                 if (viewingId != null) return@pointerInput
                 detectDragGestures(
                     onDragStart = {
@@ -456,15 +521,21 @@ fun CarouselSession(
                         dragX += amount.x
                         dragY += amount.y
                         if (abs(dragX) > abs(dragY)) {
-                            // 首次判定为横向：一次性铺开滑动方向上的卡，之后跟手滚动不重组
-                            if (!horizontalLocked) {
+                            // 首次判定为横向：按物理方向查出绑定的动作，锁定并铺卡。
+                            // 之后跟手阶段只改 pageVal，动作和方向都不再变，避免中途反转。
+                            if (lockedAction == null) {
                                 horizontalLocked = true
-                                prepareFling(if (dragX < 0) -1 else 1)
+                                val a = if (dragX < 0) gestureLeft else gestureRight
+                                lockedAction = a
+                                prepareFling(dirFor(a))
                             }
-                            // 跟手滚动：拖多少张画面就走多少张（相对旧 cursor），最多 maxFling
-                            pageVal = (-dragX / cardStep).coerceIn(-maxFling.toFloat(), maxFling.toFloat())
+                            // 画面方向由动作决定：前进类朝正向、回看朝反向；幅度跟手
+                            val magnitude = (abs(dragX) / cardStep).coerceIn(0f, maxFling.toFloat())
+                            pageVal = (if (dirFor(lockedAction!!) < 0) magnitude else -magnitude)
                             vertVal = 0f
                         } else if (!horizontalLocked) {
+                            // 纵向：上/下查绑定动作（首次锁定后保持，不再随中途抖动换动作）
+                            if (lockedAction == null) lockedAction = if (dragY < 0) gestureUp else gestureDown
                             vertVal = dragY.coerceIn(-cardStep * 1.4f, cardStep * 1.4f)
                             pageVal = 0f
                         }
@@ -502,41 +573,14 @@ fun CarouselSession(
                                     }
                                     return@launch
                                 }
-                                // 已锁定横向时，忽略末段可能混入的纵向分量，强制按横向收尾
-                                val judgeY = if (horizontalLocked) 0f else dragY
+                                // 按锁定的方向/动作收尾：横向走批量 fling，纵向走单张动作。
+                                // 动作在 onDrag 首次判定时就已锁定，这里不再重新判方向，避免中途反转。
+                                val act = lockedAction
+                                // 主轴位移是否达到触发距离（未达标就只弹回，不执行分类）
+                                val travel = if (horizontalLocked) abs(dragX) else abs(dragY)
                                 when {
-                                    abs(dragX) > abs(judgeY) && dragX < -threshold -> {
-                                        // 左滑：跟手已滑多张，收尾叠加惯性、吸附停住
-                                        if (!horizontalLocked) { horizontalLocked = true; prepareFling(-1) }
-                                        flingHorizontal(-1, velX)
-                                    }
-                                    abs(dragX) > abs(judgeY) && dragX > threshold -> {
-                                        // 右滑回看：同样跟手 + 惯性
-                                        if (!horizontalLocked) { horizontalLocked = true; prepareFling(1) }
-                                        flingHorizontal(1, velX)
-                                    }
-                                    abs(judgeY) > abs(dragX) && dragY < -threshold -> {
-                                        // 删除：飞出卡交给独立覆盖层，列表只做快速翻页
-                                        val item = session.getOrNull(cursor)
-                                        if (item != null) {
-                                            seq += 1
-                                            flyers.add(Flyer(seq, item, deleteEffect))
-                                            spawnBurst(deleteEffect)
-                                            if (deleteEffect == 4) {
-                                                seq += 1
-                                                merits.add(MeritItem(seq, ((seq % 3) - 1) * 58f))
-                                                while (merits.size > 8) merits.removeAt(0)
-                                            }
-                                        }
-                                        page.animateTo(1f, tween(140, easing = FastOutSlowInEasing)) { pageVal = value }
-                                        advance(SwipeAction.TRASH)
-                                    }
-                                    abs(judgeY) > abs(dragX) && dragY > threshold -> {
-                                        vert.animateTo(cardStep * 1.3f, tween(130, easing = FastOutSlowInEasing)) { vertVal = value }
-                                        advance(SwipeAction.PENDING)
-                                    }
-                                    else -> {
-                                        // 跟手滑动未达阈值：从当前位置弹回原位，恢复普通三图
+                                    act == null || travel <= threshold -> {
+                                        // 位移太小没锁方向或没滑够：直接弹回原位
                                         if (horizontalLocked) {
                                             page.snapTo(pageVal)
                                             page.animateTo(0f, flowBackSpec()) { pageVal = value }
@@ -544,6 +588,17 @@ fun CarouselSession(
                                             page.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { pageVal = value }
                                             vert.animateTo(0f, tween(100, easing = FastOutSlowInEasing)) { vertVal = value }
                                         }
+                                    }
+                                    horizontalLocked -> {
+                                        // 横向：只按锁定的动作决定画面方向；距离是否够由触发阶段保证
+                                        if (!flingCards.any { it.second != 0 }) {
+                                            prepareFling(dirFor(act))
+                                        }
+                                        flingHorizontal(dirFor(act), velX, act)
+                                    }
+                                    else -> {
+                                        // 纵向单张动作：保留/删除/待定处理当前图并前进，回看退回上一张
+                                        applyVertical(act)
                                     }
                                 }
                             } finally {

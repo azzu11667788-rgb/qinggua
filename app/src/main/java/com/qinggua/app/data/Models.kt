@@ -56,6 +56,21 @@ enum class Lane(val key: String) {
 /** 滑动动作 */
 enum class SwipeAction { KEEP, TRASH, PENDING }
 
+/**
+ * 自定义手势动作：四个方向（左/右/上/下）各绑定一个。
+ * KEEP/TRASH/PENDING = 处理当前图并前进一张；REVIEW = 退回上一张（不改变分类）。
+ */
+enum class GestureAction(val key: String, val label: String) {
+    KEEP("keep", "保留"),
+    TRASH("trash", "删除"),
+    PENDING("pending", "待定"),
+    REVIEW("review", "回看");
+
+    companion object {
+        fun from(key: String?): GestureAction = values().find { it.key == key } ?: KEEP
+    }
+}
+
 /** 撤销记录：把某个 id 从 from 桶移回，取消这次分类 */
 data class UndoEntry(
     val mediaId: Long,
@@ -101,5 +116,10 @@ data class Settings(
     val handbookSeen: Boolean = false,  // 是否看过手势教学
     val rocketId: String = "builtin_goldflux",  // 删除时飞出的火箭素材 id
     val deleteEffect: Int = 4,  // 删除特效：0=火箭升空 1=图片飞出 2=金粉爆炸 3=缓速飞出 4=功德+1（默认功德+1）
-    val meritText: String = "功德 +1"  // 功德+1 特效的自定义文案
+    val meritText: String = "功德 +1",  // 功德+1 特效的自定义文案
+    // 四方向自定义手势，默认沿用老行为：左滑保留、右滑回看、上滑删除、下滑待定
+    val gestureLeft: GestureAction = GestureAction.KEEP,
+    val gestureRight: GestureAction = GestureAction.REVIEW,
+    val gestureUp: GestureAction = GestureAction.TRASH,
+    val gestureDown: GestureAction = GestureAction.PENDING
 )

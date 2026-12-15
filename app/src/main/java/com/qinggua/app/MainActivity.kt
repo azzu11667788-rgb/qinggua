@@ -324,7 +324,11 @@ class MainActivity : FragmentActivity() {
                     }
                 }
                 if (showHandbook) {
-                    HandbookOverlay(onDismiss = { dismissHandbook() })
+                    HandbookOverlay(
+                        left = settings.gestureLeft, right = settings.gestureRight,
+                        up = settings.gestureUp, down = settings.gestureDown,
+                        onDismiss = { dismissHandbook() }
+                    )
                 }
 
                 // 提示浮层：底部抬高，避开各页底部的两个操作按钮；1 秒后由上面清理。

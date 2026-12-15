@@ -182,7 +182,11 @@ class StateStore(context: Context) {
                     if (eff == 0) 4 else eff
                 } else eff
             },
-            meritText = o.optString("meritText", "功德 +1").ifBlank { "功德 +1" }
+            meritText = o.optString("meritText", "功德 +1").ifBlank { "功德 +1" },
+            gestureLeft = GestureAction.from(o.optString("gestureLeft", "keep")),
+            gestureRight = GestureAction.from(o.optString("gestureRight", "review")),
+            gestureUp = GestureAction.from(o.optString("gestureUp", "trash")),
+            gestureDown = GestureAction.from(o.optString("gestureDown", "pending"))
         )
     } catch (e: Exception) { Settings() }
 
@@ -199,6 +203,10 @@ class StateStore(context: Context) {
         o.put("rocket", s.rocketId)
         o.put("deleteEffect", s.deleteEffect)
         o.put("meritText", s.meritText)
+        o.put("gestureLeft", s.gestureLeft.key)
+        o.put("gestureRight", s.gestureRight.key)
+        o.put("gestureUp", s.gestureUp.key)
+        o.put("gestureDown", s.gestureDown.key)
         prefs.edit().putString(K_SETTINGS, o.toString()).apply()
     }
 }

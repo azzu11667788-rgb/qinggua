@@ -198,6 +198,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
+     * 批量分类（自定义手势用）：一次动作把划过的多张设为目标桶，只写一次盘、只压一条撤销记录。
+     * 只处理仍待整理的项，已是其它桶的跳过。
+     */
+    fun swipeBatch(
+        ids: Collection<Long>,
+        action: SwipeAction,
+        lane: Lane,
+        cursorBefore: Int,
+        cursorAfter: Int
+    ) {
+        val pending = ids.filter { bucketOf(it) == Bucket.UNREVIEWED }
+        if (pending.isEmpty()) {
+            setCursor(lane, cursorAfter)
+            return
+        }
+        val target = when (action) {
+            SwipeAction.KEEP -> Bucket.KEPT
+            SwipeAction.TRASH -> Bucket.TRASH
+            SwipeAction.PENDING -> Bucket.PENDING
+        }
+        val entries = pending.map { UndoEntry(it, Bucket.UNREVIEWED, lane, cursorBefore) }
+        val next = _buckets.value.toMutableMap()
+        pending.forEach { next[it] = target }
+        _buckets.value = next
+        store.saveBuckets(next)
+        pushUndo(
+            UndoBatch(
+                entries,
+                when (action) {
+                    SwipeAction.KEEP -> "已保留 ${pending.size} 张"
+                    SwipeAction.TRASH -> "移入回收箱 ${pending.size} 张"
+                    SwipeAction.PENDING -> "移入待定 ${pending.size} 张"
+                }
+            )
+        )
+        setCursor(lane, cursorAfter)
+    }
+
+    /**
      * 右滑回看：把刚划过去的"已保留"项恢复到滑动前的分类（通常是待整理），
      * 底部"已保留"角标随 buckets 变化自动减少。同时剔除撤销栈里对应的保留记录，
      * 避免回看之后点撤销又把这几张设回已保留。

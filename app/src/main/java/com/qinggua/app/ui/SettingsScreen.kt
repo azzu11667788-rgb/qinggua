@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.qinggua.app.data.AppViewModel
+import com.qinggua.app.data.GestureAction
 
 /** 灵敏度档位：高最灵敏（默认），阈值越小越灵敏 */
 private fun sensitivityLabel(value: Float): String = when {
@@ -51,7 +52,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("设置", "清瓜 · 版本 4.26") {
+        ScreenHeader("设置", "清瓜 · 版本 4.27") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }
@@ -170,6 +171,44 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
             }
 
             Spacer(Modifier.height(20.dp))
+            // 自定义手势：四个方向各绑一个动作，四动作一一对应，选重复时自动交换
+            SettingsCard {
+                Text(
+                    "自定义手势",
+                    color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(vertical = 10.dp)
+                )
+                Text(
+                    "左 / 右 / 上 / 下滑动分别执行哪个动作，四个动作会自动分配，不会重复",
+                    color = C.Ink3, fontSize = 11.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                fun pickaction(dir: String, chosen: GestureAction) {
+                    vm.updateSettings { cur ->
+                        val slots = linkedMapOf(
+                            "左" to cur.gestureLeft, "右" to cur.gestureRight,
+                            "上" to cur.gestureUp, "下" to cur.gestureDown
+                        )
+                        // 若 chosen 已被别的方向占用，把那个方向换成当前方向原来的动作（交换）
+                        val other = slots.entries.firstOrNull { it.key != dir && it.value == chosen }?.key
+                        if (other != null) slots[other] = slots[dir]!!
+                        slots[dir] = chosen
+                        cur.copy(
+                            gestureLeft = slots["左"]!!, gestureRight = slots["右"]!!,
+                            gestureUp = slots["上"]!!, gestureDown = slots["下"]!!
+                        )
+                    }
+                }
+                GestureRow("左滑", s.gestureLeft) { pickaction("左", it) }
+                Divider()
+                GestureRow("右滑", s.gestureRight) { pickaction("右", it) }
+                Divider()
+                GestureRow("上滑", s.gestureUp) { pickaction("上", it) }
+                Divider()
+                GestureRow("下滑", s.gestureDown) { pickaction("下", it) }
+            }
+
+            Spacer(Modifier.height(20.dp))
             SettingsCard {
                 Text(
                     "重新学习手势",
@@ -262,6 +301,38 @@ private fun ChoiceRow(
                 }
             }
             Spacer(Modifier.height(8.dp))
+        }
+    }
+}
+
+/** 一行手势方向 + 四个动作按钮 */
+@Composable
+private fun GestureRow(label: String, current: GestureAction, onPick: (GestureAction) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = C.Ink2, fontSize = 13.sp, modifier = Modifier.width(42.dp))
+        Row(modifier = Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            GestureAction.values().forEach { a ->
+                val active = a == current
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (active) C.KeepBg else C.Page)
+                        .clickable { onPick(a) }
+                        .padding(vertical = 7.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        a.label,
+                        color = if (active) C.Keep else C.Ink2,
+                        fontSize = 12.sp,
+                        fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
+                    )
+                }
+            }
         }
     }
 }
