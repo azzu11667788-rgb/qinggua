@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +30,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -53,7 +57,7 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
     val s by vm.settings.collectAsState()
 
     Column(modifier = Modifier.fillMaxSize().background(C.Page)) {
-        ScreenHeader("设置", "清瓜 · 版本 4.27") {
+        ScreenHeader("设置", "清瓜 · 版本 4.28") {
             IconButton(onClick = onBack) {
                 Icon(Icons.Rounded.ArrowBack, "返回", tint = C.Ink2)
             }
@@ -133,16 +137,32 @@ fun SettingsScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
                 if (s.deleteEffect == 4) {
                     Divider()
+                    // 输入先存草稿，点「确认」才真正写入设置，避免输入中途误触发
+                    var draft by remember(s.meritText) { mutableStateOf(s.meritText) }
                     Column(modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp)) {
-                        Text("功德文案", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        Text("编辑文案", color = C.Ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                         Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = s.meritText,
-                            onValueChange = { v -> vm.updateSettings { it.copy(meritText = v.take(10)) } },
-                            singleLine = true,
-                            label = { Text("删除时飘出的文字", fontSize = 11.sp) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = draft,
+                                onValueChange = { v -> draft = v.take(10) },
+                                singleLine = true,
+                                label = { Text("删除时飘出的文字", fontSize = 11.sp) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            ActionButton(
+                                "确认",
+                                onClick = {
+                                    val text = draft.trim().ifBlank { "功德 +1" }
+                                    draft = text
+                                    vm.updateSettings { it.copy(meritText = text) }
+                                    vm.notify("文案已保存")
+                                },
+                                color = C.Keep,
+                                background = C.KeepBg
+                            )
+                        }
                     }
                 }
                 // 火箭升空特效的样式选择，作为"删除特效"栏目内的子项，不再单独开栏目
