@@ -308,15 +308,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---------- 真删 ----------
 
-    /** 系统删除完成后调用，清理本地状态 */
+    /** 系统删除完成后调用，清理本地状态并立刻重读本机媒体库 */
     fun onDeleted(ids: Collection<Long>) {
         val nextBuckets = _buckets.value.toMutableMap()
         ids.forEach { nextBuckets.remove(it) }
         _buckets.value = nextBuckets
         store.removeIds(ids)
         _all.value = _all.value.filterNot { it.id in ids }
+        // 立刻重扫 MediaStore：系统相册侧可能已经删掉了这些文件，本机列表若不同步
+        // 就会残留"幽灵小图"，点开会因 uri 失效而全黑。
+        reload()
         notify("已从手机删除 ${ids.size} 项")
     }
+
+    /**
+     * 从设置页/其它页面返回时调用：重读本机媒体库，剔除已被系统相册删掉的文件。
+     * 只保留仍存在的 id 的分类状态，避免回收箱/已保留里出现失效条目。
+     */
+    fun resyncIfNeeded() = reload()
 
     // ---------- 设置与筛选 ----------
 

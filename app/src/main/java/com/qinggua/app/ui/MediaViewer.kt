@@ -303,6 +303,8 @@ private fun ZoomableImage(
             model = item.uri,
             contentDescription = item.displayName,
             contentScale = ContentScale.Fit,
+            // uri 失效（文件已被系统相册删除）时给出明确提示，而不是一片全黑
+            error = androidx.compose.ui.graphics.painter.ColorPainter(Color(0xFF141414)),
             modifier = Modifier.fillMaxSize()
         )
     }

@@ -19,6 +19,7 @@ class StateStore(context: Context) {
         private const val K_FILTER = "filter"
         private const val K_SETTINGS = "settings"
         private const val K_EFFECT_MIGRATED = "effectDefaultMigrated"  // 删除特效默认改为功德+1 的一次性迁移标记
+        private const val K_THEME_MIGRATED = "themeDefaultMigrated"    // 显示模式默认改为浅色的一次性迁移标记
     }
 
     // ---------- 分类状态 ----------
@@ -162,7 +163,14 @@ class StateStore(context: Context) {
             undoLimit = o.optInt("undoLimit", 20).coerceIn(1, 100),
             trashConfirm = if (o.has("confirm")) o.getBoolean("confirm") else true,
             videoAutoPlay = if (o.has("autoplay")) o.getBoolean("autoplay") else true,
-            themeMode = o.optInt("theme", 0).coerceIn(0, 2),
+            // 默认显示模式改为浅色：新档直接取 1；老档从未改过(仍是默认 0)的迁移一次到浅色，
+            // 已经手动选过夜间(2)的保留用户选择。迁移只执行一次。
+            themeMode = o.optInt("theme", 1).coerceIn(0, 2).let { mode ->
+                if (!prefs.getBoolean(K_THEME_MIGRATED, false)) {
+                    prefs.edit().putBoolean(K_THEME_MIGRATED, true).apply()
+                    if (mode == 0) 1 else mode
+                } else mode
+            },
             skin = o.optInt("skin", 0).coerceIn(0, 3),
             handbookSeen = o.optBoolean("handbook", false),
             rocketId = o.optString("rocket", "builtin_goldflux"),

@@ -87,8 +87,10 @@ fun TrashScreen(vm: AppViewModel) {
     fun requestRealDelete() {
         val targets = items.filter { it.id in aliveSelected }
         if (targets.isEmpty()) return
+        // 无论走不走 App 自绘确认，都要先把 targets 记到 pendingTargets：
+        // 系统删除授权弹窗的回调是从这里取 id 计数的，漏记就会提示"删除了 0 张"。
+        pendingTargets = targets
         if (settings.trashConfirm) {
-            pendingTargets = targets
             confirmDelete = true
         } else {
             executeDelete(context, targets, deleteLauncher, vm) { selected = emptySet() }

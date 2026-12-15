@@ -34,8 +34,6 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -70,7 +68,6 @@ import com.qinggua.app.ui.SettingsScreen
 import com.qinggua.app.ui.Skins
 import com.qinggua.app.ui.SwipeScreen
 import com.qinggua.app.ui.TrashScreen
-import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
 
@@ -111,6 +108,24 @@ class MainActivity : FragmentActivity() {
         var granted by remember { mutableStateOf(allGranted(context)) }
         var unlocked by remember { mutableStateOf(false) }
         val settings by vm.settings.collectAsState()
+
+        // App 从后台回到前台时重读本机媒体库：用户在系统相册里删掉的照片会被
+        // MediaStore 移除，若不重扫就会在本 App 残留打不开的幽灵小图/全黑大图。
+        val lifecycleOwner = context as? androidx.lifecycle.LifecycleOwner
+        DisposableEffect(lifecycleOwner, granted) {
+            if (lifecycleOwner != null) {
+                val observer = object : androidx.lifecycle.DefaultLifecycleObserver {
+                    override fun onResume(owner: androidx.lifecycle.LifecycleOwner) {
+                        if (allGranted(context)) vm.resyncIfNeeded()
+                    }
+                }
+                val lifecycle = lifecycleOwner.lifecycle
+                lifecycle.addObserver(observer)
+                onDispose { lifecycle.removeObserver(observer) }
+            } else {
+                onDispose { }
+            }
+        }
 
         val permLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.RequestMultiplePermissions()
@@ -205,7 +220,8 @@ class MainActivity : FragmentActivity() {
         var lane by remember { mutableStateOf(Lane.PHOTO) }
         var showFilter by remember { mutableStateOf(false) }
         var showPending by remember { mutableStateOf(false) }
-        val snackbar = remember { SnackbarHostState() }
+        // 自定义浮层提示：1 秒后自动消失，位置抬到页面底部按钮之上，不与其重叠
+        var visibleToast by remember { mutableStateOf<String?>(null) }
         val toast by vm.toast.collectAsState()
         val settings by vm.settings.collectAsState()
         val handbookReq by vm.handbookRequest.collectAsState()
@@ -219,8 +235,10 @@ class MainActivity : FragmentActivity() {
 
         androidx.compose.runtime.LaunchedEffect(toast) {
             toast?.let {
-                snackbar.showSnackbar(it)
+                visibleToast = it
                 vm.clearToast()
+                kotlinx.coroutines.delay(1000)
+                visibleToast = null
             }
         }
 
@@ -254,7 +272,6 @@ class MainActivity : FragmentActivity() {
         }
 
         Scaffold(
-            snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {
                 val buckets by vm.buckets.collectAsState()
                 val counts = mapOf(
@@ -295,6 +312,23 @@ class MainActivity : FragmentActivity() {
                 }
                 if (showHandbook) {
                     HandbookOverlay(onDismiss = { dismissHandbook() })
+                }
+
+                // 提示浮层：底部抬高，避开各页底部的两个操作按钮；1 秒后由上面清理。
+                visibleToast?.let { msg ->
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 92.dp)
+                            .zIndex(60f)
+                            .background(
+                                C.Ink,
+                                androidx.compose.foundation.shape.RoundedCornerShape(20.dp)
+                            )
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
+                    ) {
+                        Text(msg, color = C.Page, fontSize = 13.sp)
+                    }
                 }
             }
         }
