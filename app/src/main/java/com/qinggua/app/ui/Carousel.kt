@@ -184,6 +184,8 @@ fun CarouselSession(
     // 避免每张都改 cursor 触发重组 + 图片重载（那正是卡顿根源）。
     // slot 为相对起点的目标偏移（0,1,2... 左滑 / 0,-1,-2... 右滑）。
     var flingCards by remember { mutableStateOf<List<Pair<MediaItem, Int>>>(emptyList()) }
+    // 本次横向滑动方向：-1 左滑推进 / +1 右滑回看。用于给"即将翻到的那张"置顶。
+    var flingDir by remember { mutableIntStateOf(-1) }
     // 横向手势一旦判定就锁定，避免拖动中途轻微纵向分量导致画面跳回
     var horizontalLocked by remember { mutableStateOf(false) }
     val maxFling = 10   // 一次甩动最多跟手/惯性滑过的张数（同时铺卡数，兼顾低端机性能）
@@ -323,6 +325,7 @@ fun CarouselSession(
      * slot 相对当前 cursor：当前卡 0，左滑方向 +1/+2...，右滑方向 -1/-2...，反方向留 1 张供小幅回让。
      */
     fun prepareFling(dir: Int) {
+        flingDir = dir
         val cards = mutableListOf<Pair<MediaItem, Int>>()
         session.getOrNull(cursor)?.let { cards += it to 0 }
         // 反方向留一张，手指小幅回让时不至于空白。
@@ -355,10 +358,11 @@ fun CarouselSession(
         // 用窗口有效速度，滤掉单帧尖峰（末帧手抖不会误判）。
         val speed = effectiveVx()
         // 只有两档，去掉中间档——中间档太容易和轻滑撞上：
-        //   速度 < 4500  → 轻滑，只翻 1 张
-        //   速度 ≥ 4500  → 重滑，一次翻 10 张
+        //   速度 < 6200  → 轻滑，只翻 1 张
+        //   速度 ≥ 6200  → 重滑，一次翻 10 张
+        // 门槛再次拉高，只有明显快速大幅甩动才算重滑，普通滑动稳定停在轻滑档。
         // 跟手拖了几张都不叠加惯性：轻滑恒 1 张，重滑恒 10 张，档位绝不重叠。
-        val heavy = speed >= 4500f
+        val heavy = speed >= 6200f
         // 方向侧实际铺出的可用张数
         val avail = flingCards.count { (_, slot) -> if (dir < 0) slot > 0 else slot < 0 }
         if (avail == 0) {
@@ -565,6 +569,11 @@ fun CarouselSession(
         if (flingCards.isNotEmpty()) {
             // 惯性连翻：整组卡一次铺开，靠 pageVal 连续位移，动画期间不重组、不重载图片
             flingCards.forEach { (item, slot) ->
+                // 层级基准：滑动目标方向的卡最高(0)、当前卡次之(-1)、反方向最低(-2)；
+                // graphicsLayer 内再减 abs(baseX)，越接近正中越高。
+                // 结果：即将翻到的那张全程压在最上层，静止三图同理(cur 居中最高)。
+                // 全部 ≤0，不会盖住删除特效覆盖层。
+                val zBase = if (slot == 0) -1f else if (slot * flingDir < 0) 0f else -2f
                 // key 只用 item.id，不带角色前缀。这样同一张图无论处于
                 // prev/cur/next 还是跟手的某个 slot，key 都一致，切模式/收尾后
                 // Compose 复用同一实例，不重建、不重载图片、不闪黑。
@@ -572,7 +581,7 @@ fun CarouselSession(
                     CarouselCard(
                         item = item, slot = slot, pageProvider = { pageVal }, vertProvider = { vertVal },
                         cardStepPx = cardStep, isCenter = slot == 0, centerLiftPx = centerLiftPx,
-                        videoAutoPlay = false, onRequestLandscape = {}
+                        videoAutoPlay = false, onRequestLandscape = {}, zOrder = zBase
                     )
                 }
             }
@@ -699,7 +708,8 @@ private fun CarouselCard(
     isCenter: Boolean,
     videoAutoPlay: Boolean,
     onRequestLandscape: () -> Unit,
-    centerLiftPx: Float = 0f
+    centerLiftPx: Float = 0f,
+    zOrder: Float = 0f
 ) {
     val context = LocalContext.current
     val thumbVersion by ThumbnailCache.version.collectAsState()
@@ -724,6 +734,10 @@ private fun CarouselCard(
                 translationX = baseX * cardStepPx
                 translationY = (if (slot == 0) vertProvider() else 0f) - centerLiftPx
                 rotationZ = 0f
+                // 层级 = 方向基准 - 距中心距离的一半：越接近正中越高，
+                // 且滑动全程「即将翻到的那张」都高于当前卡，不会被盖住。
+                // 全部 ≤0，不盖住删除特效覆盖层（zIndex 默认 0、后绘制）。
+                zIndex = zOrder - kotlin.math.abs(baseX) * 0.5f
                 val dist = abs(baseX).coerceAtMost(1.3f)
                 val s = 1f - dist * 0.14f
                 scaleX = s
@@ -772,7 +786,7 @@ private fun CarouselCard(
             if (isCenter) {
                 Box(
                     modifier = Modifier
-                        .align(Alignment.BottomStart)
+                        .align(Alignment.TopStart)
                         .fillMaxWidth()
                         .background(Color(0x99000000))
                         .padding(horizontal = 14.dp, vertical = 12.dp)
