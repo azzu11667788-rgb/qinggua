@@ -355,14 +355,15 @@ fun CarouselSession(
      * dir: -1 左滑(推进/保留)  1 右滑(回看)
      */
     suspend fun flingHorizontal(dir: Int, vx: Float) {
-        // 用窗口有效速度，滤掉单帧尖峰（末帧手抖不会误判）。
+        // 有效速度仅用于收尾动画手感，不再作为档位判定——速度判定太容易和轻滑撞上。
         val speed = effectiveVx()
-        // 只有两档，去掉中间档——中间档太容易和轻滑撞上：
-        //   速度 < 6200  → 轻滑，只翻 1 张
-        //   速度 ≥ 6200  → 重滑，一次翻 10 张
-        // 门槛再次拉高，只有明显快速大幅甩动才算重滑，普通滑动稳定停在轻滑档。
-        // 跟手拖了几张都不叠加惯性：轻滑恒 1 张，重滑恒 10 张，档位绝不重叠。
-        val heavy = speed >= 6200f
+        // 改为「长滑」判定：看手指实际拖过的距离（跟手翻过的张数 abs(pageVal)），与速度无关。
+        //   拖动 < 2.5 张  → 轻滑，只翻 1 张
+        //   拖动 ≥ 2.5 张  → 长滑，一次翻 10 张
+        // 距离判定直观可控：想翻 10 张就得真拖很长一段，不会因为手速快就误触发重滑，
+        // 慢速长拖也算长滑，轻滑/长滑不再靠速度挤在同一维度上互相撞档。
+        val dragged = abs(pageVal)
+        val heavy = dragged >= 2.5f
         // 方向侧实际铺出的可用张数
         val avail = flingCards.count { (_, slot) -> if (dir < 0) slot > 0 else slot < 0 }
         if (avail == 0) {
@@ -371,7 +372,7 @@ fun CarouselSession(
             page.animateTo(0f, flowBackSpec()) { pageVal = value }
             return
         }
-        // 轻滑=1 张、重滑=10 张，受可用张数限制。不受跟手拖动张数影响。
+        // 轻滑=1 张、长滑=10 张，受可用张数限制。档位由拖动距离决定，末帧手速不再影响。
         val steps = (if (heavy) 10 else 1).coerceIn(1, avail)
 
         // 收集实际要处理的 index（跳过 trash），与 prepareFling 顺序一致。
