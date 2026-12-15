@@ -569,11 +569,15 @@ fun CarouselSession(
         if (flingCards.isNotEmpty()) {
             // 惯性连翻：整组卡一次铺开，靠 pageVal 连续位移，动画期间不重组、不重载图片
             flingCards.forEach { (item, slot) ->
-                // 层级基准：滑动目标方向的卡最高(0)、当前卡次之(-1)、反方向最低(-2)；
-                // graphicsLayer 内再减 abs(baseX)，越接近正中越高。
-                // 结果：即将翻到的那张全程压在最上层，静止三图同理(cur 居中最高)。
-                // 全部 ≤0，不会盖住删除特效覆盖层。
-                val zBase = if (slot == 0) -1f else if (slot * flingDir < 0) 0f else -2f
+                // 单张滑动时「即将翻到的那张」= 滑动方向紧邻的一张(slot=±1)，层级最高(0)；
+                // 当前卡(-1)、其余方向卡(-2)、反方向回让卡(-3) 依次降低。
+                // 全部 ≤0，不盖住删除特效覆盖层；静止三图用默认值 0，靠绘制顺序 cur 居中在上。
+                val zBase = when {
+                    slot == 0 -> -1f
+                    slot * flingDir < 0 && kotlin.math.abs(slot) == 1 -> 0f
+                    slot * flingDir < 0 -> -2f
+                    else -> -3f
+                }
                 // key 只用 item.id，不带角色前缀。这样同一张图无论处于
                 // prev/cur/next 还是跟手的某个 slot，key 都一致，切模式/收尾后
                 // Compose 复用同一实例，不重建、不重载图片、不闪黑。
@@ -726,6 +730,9 @@ private fun CarouselCard(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            // 层级全部 ≤0：即将翻到的卡(slot=±1)最高，当前卡次之，其余更低；
+            // 保证单张滑动全程目标卡压在当前卡之上，且不会盖住删除特效(zIndex 默认0、后绘制)。
+            .zIndex(zOrder)
             .graphicsLayer {
                 val p = pageProvider()
                 // slot 为相对当前位置的偏移：0 居中，±1/±2... 依次排列。
@@ -734,10 +741,6 @@ private fun CarouselCard(
                 translationX = baseX * cardStepPx
                 translationY = (if (slot == 0) vertProvider() else 0f) - centerLiftPx
                 rotationZ = 0f
-                // 层级 = 方向基准 - 距中心距离的一半：越接近正中越高，
-                // 且滑动全程「即将翻到的那张」都高于当前卡，不会被盖住。
-                // 全部 ≤0，不盖住删除特效覆盖层（zIndex 默认 0、后绘制）。
-                zIndex = zOrder - kotlin.math.abs(baseX) * 0.5f
                 val dist = abs(baseX).coerceAtMost(1.3f)
                 val s = 1f - dist * 0.14f
                 scaleX = s
