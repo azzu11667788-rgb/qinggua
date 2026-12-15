@@ -267,9 +267,11 @@ fun CarouselSession(
     // 只剩最后一张未整理图片时，左右槽留空，不再摆出之前已处理过的图片
     val remaining = session.count { (buckets[it.id] ?: Bucket.UNREVIEWED) == Bucket.UNREVIEWED }
     val showNeighbors = remaining > 1
-    val prev = if (showNeighbors) session.getOrNull(cursor - 1) else null
+    // 相邻槽若正是刚删掉（已进回收箱）的图，就留空，不再把它摆回来。
+    // 注意：这里只判断紧邻的 cursor±1 这张，不往前另找一张替代——用户要的就是删掉后该侧空出来。
+    val prev = if (showNeighbors) session.getOrNull(cursor - 1)?.takeIf { vm.bucketOf(it.id) != Bucket.TRASH } else null
     val cur = session.getOrNull(cursor)
-    val next = if (showNeighbors) session.getOrNull(cursor + 1) else null
+    val next = if (showNeighbors) session.getOrNull(cursor + 1)?.takeIf { vm.bucketOf(it.id) != Bucket.TRASH } else null
     bucketsSize
     allSize
 
